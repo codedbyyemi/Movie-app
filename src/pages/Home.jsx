@@ -1,340 +1,257 @@
-import heroImage from "../assets/hero.png";
-import Flash from "../assets/Flash.png";
-import Fubar from "../assets/Fubar.png";
-import Manifest from "../assets/Manifest.png";
-import Silo from "../assets/Silo.png";
-
-import Medelin from "../assets/Medelin.png";
-import Fast from "../assets/Fast.png";
-import TheBlack from "../assets/TheBlack.png";
-
-
-import Ghosted from "../assets/Ghosted.png";
-import Johnwick from "../assets/Johnwick.png";
-import Guardians from "../assets/Guardians.png";
-import Theconvenant from "../assets/Theconvenant.png";
-
-import Silo2 from "../assets/Silo2.png";
-import Blacknight from "../assets/Blacknight.png";
-import Drops from "../assets/Drops.png";
-import Thenight from "../assets/Thenight.png";
-
-
-import Robots from "../assets/Robots.png";
-import Loveagain from "../assets/Loveagain.png";
-import Hypnotic from "../assets/Hypnotic.png";
-import Paint from "../assets/Paint.png";
-import Bookclub from "../assets/Bookclub.png";
-import Themother from "../assets/Themother.png";
-import Sisu from "../assets/Sisu.png";
-import January from "../assets/January.png";
-
-import { FaStar, FaArrowRight, FaPlay } from "react-icons/fa";
-import { MdAccessTime } from "react-icons/md";
-import { BiMoviePlay } from "react-icons/bi";
+import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
+import { 
+  FaStar, 
+  FaPlay, 
+  FaArrowRight,
+  FaFire,
+  FaFilm,
+  FaTv,
+  FaHistory 
+} from "react-icons/fa";
+import { 
+  getTrendingMovies, 
+  getPopularMovies, 
+  getTopRated,
+  getNowPlaying 
+} from "../services/tmdb";
+import MovieCard from "../components/MovieCard";
+import MovieRow from "../components/MovieRow";
 
 export default function Home() {
-  const series = [
-    { id: 1, title: "The Flash", image: Flash, episode: "Series/S 2/EP 9", date: "11/05/23" },
-    { id: 2, title: "Fubar", image: Fubar, episode: "Series/S 1/EP 8", date: "11/05/23" },
-    { id: 3, title: "Manifest", image: Manifest, episode: "Series/S 4/EP 12", date: "11/05/23" },
-    { id: 4, title: "Silo", image: Silo, episode: "Series/S 1/EP 10", date: "11/05/23" },
+  const [trending, setTrending] = useState([]);
+  const [popular, setPopular] = useState([]);
+  const [topRated, setTopRated] = useState([]);
+  const [nowPlaying, setNowPlaying] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [heroMovie, setHeroMovie] = useState(null);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        const [
+          trendingData,
+          popularData,
+          topRatedData,
+          nowPlayingData
+        ] = await Promise.all([
+          getTrendingMovies(),
+          getPopularMovies(),
+          getTopRated(),
+          getNowPlaying()
+        ]);
+
+        setTrending(trendingData);
+        setPopular(popularData);
+        setTopRated(topRatedData);
+        setNowPlaying(nowPlayingData);
+        
+        // Set hero movie as first trending movie
+        if (trendingData.length > 0) {
+          setHeroMovie(trendingData[0]);
+        }
+      } catch (error) {
+        console.error("Error fetching data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  const categories = [
+    { id: 1, title: "Action", icon: "🔥", color: "bg-red-600" },
+    { id: 2, title: "Comedy", icon: "😄", color: "bg-yellow-500" },
+    { id: 3, title: "Drama", icon: "🎭", color: "bg-blue-600" },
+    { id: 4, title: "Sci-Fi", icon: "🚀", color: "bg-purple-600" },
+    { id: 5, title: "Horror", icon: "👻", color: "bg-gray-800" },
+    { id: 6, title: "Animation", icon: "🎬", color: "bg-green-500" },
   ];
 
-
-  const trendingSeries = [
-    { id: 1, title: "Medelin", image: Medelin, genres: ["Action", "Comedy"] },
-    { id: 2, title: "Fast X", image: Fast, genres: ["Action", "Crime", "Thriller"] },
-    { id: 3, title: "The Black Dem...", image: TheBlack, genres: ["Horror", "Thriller"] },
-  ];
-
-  const NewRelease = [
-    { id: 1, title: "Ghosted", image: Ghosted, quality: "HD", duration: "3:12:00" },
-    { id: 2, title: "John Wick: Chapter 4", image: Johnwick, quality: "HD", duration: "3:12:00" },
-    { id: 3, title: "Guardians of the Galaxy Vol. 3", image: Guardians, quality: "HD", duration: "3:12:00" },
-    { id: 4, title: "The Convent", image: Theconvenant, quality: "HD", duration: "3:12:00" },
-  ];
-
-  const NewReleaseSeries = [
-    { id: 1, title: "Silo", image: Silo2, quality: "HD", episode: "Season 1" },
-    { id: 1, title: "Black Knight", image: Blacknight, quality: "HD", episode: "Season 1" },
-    { id: 1, title: "Drops of God", image: Drops, quality: "HD", episode: "Season 1" },
-    { id: 1, title: "The Night Agent", image: Thenight, quality: "HD", episode: "Season 1" },
-
-  ];
-
-  const Recommend = [
-    { id: 1, title: "Robots", image: Robots, quality: "CAM", duration: "3:12:00" },
-    { id: 2, title: "Love Again", image: Loveagain, quality: "CAM", duration: "3:12:00" },
-    { id: 3, title: "Hypnotic", image: Hypnotic, quality: "CAM", duration: "3:12:00" },
-    { id: 4, title: "Paint", image: Paint, quality: "HD", duration: "3:12:00" },
-    { id: 5, title: "Book Club", image: Bookclub, quality: "HD", duration: "3:12:00" },
-    { id: 6, title: "The Mother", image: Themother, quality: "HD", duration: "3:12:00" },
-    { id: 7, title: "January 6th", image: January, quality: "HD", duration: "3:12:00" },
-    { id: 8, title: "Sisu", image: Sisu, quality: "HD", duration: "3:12:00" },
-  ];
-
-
-
-
-
-
-
-  const scrollRight = () => {
-    const row = document.getElementById("seriesRow");
-    if (row) row.scrollBy({ left: 300, behavior: "smooth" });
-  };
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-black flex items-center justify-center">
+        <div className="text-white text-xl">Loading...</div>
+      </div>
+    );
+  }
 
   return (
-    <>
+    <div className="bg-black">
       {/* HERO SECTION */}
-      <section
-        className="relative h-[75vh] flex flex-col items-center justify-center px-6 md:px-14 text-center"
-        style={{
-          backgroundImage: `linear-gradient(to right, rgba(0,0,0,0.85), rgba(0,0,0,0.2)), url(${heroImage})`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-        }}
-      >
-        <div className="flex gap-4 mb-8">
-          <button className="flex items-center gap-2 px-6 py-3 bg-red-600 text-white font-semibold rounded-full hover:bg-red-700 transition">
-            <BiMoviePlay size={20} /> Watch Now
-          </button>
-          <button className="flex items-center gap-2 px-6 py-3 bg-white/20 text-white font-semibold rounded-full backdrop-blur hover:bg-white/30 transition">
-            <MdAccessTime size={20} /> Watch Later
-          </button>
-        </div>
+      {heroMovie && (
+        <section 
+          className="relative h-[85vh] flex items-end p-6 md:p-12 lg:p-24"
+          style={{
+            backgroundImage: `linear-gradient(to top, rgba(0,0,0,0.9), rgba(0,0,0,0.4), rgba(0,0,0,0.3)), 
+                           url(https://image.tmdb.org/t/p/original${heroMovie.backdrop_path})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+          }}
+        >
+          <div className="max-w-4xl text-white space-y-6">
+            <h1 className="text-4xl md:text-6xl font-bold">{heroMovie.title}</h1>
+            
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <FaStar className="text-yellow-400" />
+                <span className="font-semibold">{heroMovie.vote_average.toFixed(1)}</span>
+              </div>
+              <span>•</span>
+              <span>{heroMovie.release_date?.split('-')[0]}</span>
+              <span>•</span>
+              <span>{Math.floor(heroMovie.runtime / 60)}h {heroMovie.runtime % 60}m</span>
+            </div>
 
-        <div className="max-w-xl space-y-4 text-white">
-          <h1 className="text-4xl font-bold">Avatar: The Way of Water</h1>
+            <p className="text-gray-300 text-lg max-w-2xl">{heroMovie.overview}</p>
 
-          <div className="flex flex-wrap justify-center items-center gap-4 text-sm">
-            <span className="bg-white text-black px-3 py-1 rounded-full font-medium">Action</span>
-            <span className="bg-white text-black px-3 py-1 rounded-full font-medium">Adventure</span>
-            <span className="bg-white text-black px-3 py-1 rounded-full font-medium">Sci-Fi</span>
-
-            <span className="flex items-center gap-1 text-gray-300">
-              <BiMoviePlay /> 2022
-            </span>
-            <span className="flex items-center gap-1 text-gray-300">
-              <MdAccessTime /> 3:12
-            </span>
-            <span className="flex items-center gap-1 text-yellow-400 font-semibold">
-              <FaStar /> 8.5
-            </span>
+            <div className="flex flex-wrap gap-4">
+              <Link 
+                to={`/watch/${heroMovie.id}`}
+                className="flex items-center gap-3 bg-red-600 text-white px-8 py-3 rounded-full 
+                         hover:bg-red-700 transition-colors font-semibold"
+              >
+                <FaPlay /> Watch Now
+              </Link>
+              <Link 
+                to={`/movie/${heroMovie.id}`}
+                className="flex items-center gap-3 bg-white/20 text-white px-8 py-3 rounded-full 
+                         hover:bg-white/30 transition-colors font-semibold backdrop-blur"
+              >
+                More Info
+              </Link>
+            </div>
           </div>
+        </section>
+      )}
 
-          <p className="text-gray-300 text-sm md:text-base">
-            Jake Sully lives with his newfound family formed on the extrasolar moon
-            Pandora. Once a familiar threat returns, he must work with Neytiri
-            and the army of the Na'vi race to protect their home.
+      {/* CATEGORIES */}
+      <section className="px-6 md:px-12 py-12">
+        <h2 className="text-white text-2xl font-bold mb-6">Browse by Category</h2>
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+          {categories.map(cat => (
+            <div 
+              key={cat.id}
+              className={`${cat.color} p-6 rounded-xl text-center cursor-pointer 
+                        hover:scale-105 transition-transform`}
+            >
+              <div className="text-3xl mb-2">{cat.icon}</div>
+              <h3 className="text-white font-semibold">{cat.title}</h3>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* TRENDING MOVIES */}
+      <section className="px-6 md:px-12 py-12">
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-3">
+            <FaFire className="text-red-500 text-2xl" />
+            <h2 className="text-white text-2xl font-bold">Trending Now</h2>
+          </div>
+          <Link 
+            to="/search?filter=trending"
+            className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
+          >
+            View All <FaArrowRight />
+          </Link>
+        </div>
+        <MovieRow movies={trending.slice(0, 10)} />
+      </section>
+
+      {/* POPULAR MOVIES */}
+      <section className="px-6 md:px-12 py-12">
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-3">
+            <FaFilm className="text-blue-500 text-2xl" />
+            <h2 className="text-white text-2xl font-bold">Popular Movies</h2>
+          </div>
+          <Link 
+            to="/search?filter=popular"
+            className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
+          >
+            View All <FaArrowRight />
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
+          {popular.slice(0, 10).map(movie => (
+            <MovieCard key={movie.id} movie={movie} />
+          ))}
+        </div>
+      </section>
+
+      {/* TOP RATED */}
+      <section className="px-6 md:px-12 py-12">
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-3">
+            <FaStar className="text-yellow-500 text-2xl" />
+            <h2 className="text-white text-2xl font-bold">Top Rated</h2>
+          </div>
+          <Link 
+            to="/search?filter=top_rated"
+            className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
+          >
+            View All <FaArrowRight />
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
+          {topRated.slice(0, 10).map(movie => (
+            <MovieCard key={movie.id} movie={movie} />
+          ))}
+        </div>
+      </section>
+
+      {/* NOW PLAYING */}
+      <section className="px-6 md:px-12 py-12">
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-3">
+            <FaHistory className="text-green-500 text-2xl" />
+            <h2 className="text-white text-2xl font-bold">Now in Theaters</h2>
+          </div>
+          <Link 
+            to="/search?filter=now_playing"
+            className="flex items-center gap-2 text-gray-400 hover:text-white transition-colors"
+          >
+            View All <FaArrowRight />
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
+          {nowPlaying.slice(0, 10).map(movie => (
+            <MovieCard key={movie.id} movie={movie} />
+          ))}
+        </div>
+      </section>
+
+      {/* CTA SECTION */}
+      <section className="px-6 md:px-12 py-20 text-center bg-gradient-to-r from-gray-900 to-black">
+        <div className="max-w-3xl mx-auto">
+          <h2 className="text-white text-3xl font-bold mb-4">
+            Start Your Movie Journey Today
+          </h2>
+          <p className="text-gray-400 mb-8">
+            Join thousands of movie lovers discovering new films every day. 
+            Create your watchlist, rate movies, and get personalized recommendations.
           </p>
-        </div>
-      </section>
-
-      {/* SERIES ROW */}
-      <section className="bg-black px-6 md:px-14 py-10 relative">
-        <h2 className="text-white text-xl font-semibold mb-4">
-          Recently Updated
-        </h2>
-
-        <div className="relative flex items-center">
-          <div
-            id="seriesRow"
-            className="flex overflow-x-auto scroll-smooth pr-12 items-center scrollbar-hide"
-          >
-            {series.map((item) => (
-              <div key={item.id} className="flex-shrink-0 flex gap-20 w-[400px]">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="w-50 h-50 object-cover rounded-lg hover:scale-105 transition"
-                />
-                <div className="flex flex-col justify-center">
-                  <p className="text-white font-semibold text-lg">{item.title}</p>
-                  <p className="text-gray-300 text-sm">{item.episode}</p>
-                  <p className="text-gray-400 text-xs">{item.date}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <button
-            onClick={scrollRight}
-            className="absolute right-0 z-10 p-3 bg-white/70 text-black rounded-full hover:scale-110 transition"
-          >
-            <FaArrowRight size={20} />
-          </button>
-        </div>
-      </section>
-
-
-      {/* TRENDING SERIES */}
-      <section className="bg-black px-6 md:px-14 py-10 relative">
-        {/* HEADER */}
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-white text-xl font-semibold">Trending Series</h2>
-          <button className="flex items-center gap-2 text-white text-sm hover:text-red-500 transition">
-            View all <FaArrowRight size={14} />
-          </button>
-        </div>
-
-        {/* TRENDING ROW */}
-        <div
-          id="trendingRow"
-          className="flex gap-10 overflow-x-auto scroll-smooth scrollbar-hide justify-center"
-        >
-          {trendingSeries.map((item) => (
-            <div
-              key={item.id}
-              className="flex-shrink-0 w-52 flex flex-col items-center text-center"
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Link 
+              to="/search"
+              className="bg-red-600 text-white px-8 py-3 rounded-full hover:bg-red-700 
+                       transition-colors font-semibold"
             >
-              {/* IMAGE WRAPPER */}
-              <div className="relative group">
-                <img
-                  src={item.image}
-                  alt={item.title}
-                  className="w-52 h-64 object-cover rounded-lg transition group-hover:scale-105"
-                />
-                {/* PLAY BUTTON */}
-  <button className="absolute inset-0 flex items-center justify-center">
-    <div className="w-[59px] h-[59px] bg-white rounded-full shadow-lg flex items-center justify-center hover:scale-110 transition">
-      <FaPlay className="text-black text-[18px] ml-[2px]" />
+              Explore Movies
+            </Link>
+            <Link 
+              to="/watchlist"
+              className="border-2 border-red-600 text-red-600 px-8 py-3 rounded-full 
+                       hover:bg-red-600 hover:text-white transition-colors font-semibold"
+            >
+              View Watchlist
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
-  </button>
-</div>
-              {/* TITLE + GENRES */}
-              <div className="flex gap-2 mt-3 items-center flex-wrap justify-center">
-                <p className="text-white font-bold text-sm">{item.title}</p>
-                {item.genres.map((genre, index) => (
-                  <span
-                    key={index}
-                    className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full"
-                  >
-                    {genre}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* NEW RELEASE */}
-      <section className="bg-black px-6 md:px-14 py-10 relative">
-        {/* HEADER */}
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-white text-xl font-semibold">New Release-Movies</h2>
-          <button className="flex items-center gap-2 text-white text-sm hover:text-red-500 transition">
-            View all <FaArrowRight size={14} />
-          </button>
-        </div>
-
-        <div
-          id="trendingRow"
-          className="flex gap-10 overflow-x-auto scroll-smooth scrollbar-hide justify-center"
-        >
-          {NewRelease.map((item) => (
-            <div
-              key={item.id}
-              className="flex-shrink-0 w-52 flex flex-col items-center text-center"
-            >
-              <img
-                src={item.image}
-                alt={item.title}
-                className="w-52 h-64 object-cover rounded-lg hover:scale-105 transition"
-              />
-
-              <div className="flex gap-2 mt-3 items-center flex-wrap justify-center">
-                <p className="text-white font-bold text-sm">{item.title}</p>
-                <span className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full">{item.quality}</span>
-                <span className="bg-gray-700 text-white text-xs font-bold px-2 py-1 rounded-full">{item.duration}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-
-      {/* NEW RELEASE SERIES */}
-      <section className="bg-black px-6 md:px-14 py-10 relative">
-        {/* HEADER */}
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-white text-xl font-semibold">New Release-Series</h2>
-          <button className="flex items-center gap-2 text-white text-sm hover:text-red-500 transition">
-            View all <FaArrowRight size={14} />
-          </button>
-        </div>
-
-        <div
-          id="trendingRow"
-          className="flex gap-10 overflow-x-auto scroll-smooth scrollbar-hide justify-center"
-        >
-          {NewReleaseSeries.map((item) => (
-            <div
-              key={item.id}
-              className="flex-shrink-0 w-52 flex flex-col items-center text-center"
-            >
-              <img
-                src={item.image}
-                alt={item.title}
-                className="w-52 h-64 object-cover rounded-lg hover:scale-105 transition"
-              />
-
-              <div className="flex gap-2 mt-3 items-center flex-wrap justify-center">
-                <p className="text-white font-bold text-sm">{item.title}</p>
-                <span className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full">{item.quality}</span>
-                <span className="bg-gray-700 text-white text-xs font-bold px-2 py-1 rounded-full">{item.episode}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* RECOMMENDED */}
-      <section className="bg-black px-6 md:px-14 py-10 relative">
-        {/* HEADER */}
-        <div className="flex items-center justify-between mb-6 flex-wrap">
-          <div className="flex items-center gap-3 flex-wrap">
-            <h2 className="text-white text-xl font-semibold">Recommended</h2>
-
-            <button className="bg-red-600 text-white px-4 py-2 rounded-full hover:bg-red-700 transition">
-              Movies
-            </button>
-            <button className="bg-black text-white border border-red-600 px-4 py-2 rounded-full hover:bg-red-600 hover:text-white transition">
-              Series
-            </button>
-            <button className="bg-black text-white border border-red-600 px-4 py-2 rounded-full hover:bg-red-600 hover:text-white transition">
-              Animation
-            </button>
-          </div>
-
-          <button className="flex items-center gap-2 text-white text-sm rounded-full hover:text-red-500 transition px-4 py-2 border border-transparent">
-            View all <FaArrowRight size={14} />
-          </button>
-        </div>
-
-        {/* 2 Rows × 4 Columns */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-          {Recommend.map((item) => (
-            <div
-              key={item.id}
-              className="flex flex-col items-center text-center"
-            >
-              <img
-                src={item.image}
-                alt={item.title}
-                className="w-52 h-64 object-cover rounded-lg hover:scale-105 transition"
-              />
-              <div className="flex gap-2 mt-3 items-center flex-wrap justify-center">
-                <p className="text-white font-bold text-sm">{item.title}</p>
-                <span className="bg-red-600 text-white text-xs font-bold px-2 py-1 rounded-full">{item.quality}</span>
-                <span className="bg-gray-700 text-white text-xs font-bold px-2 py-1 rounded-full">{item.duration}</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-    </>
   );
 }
