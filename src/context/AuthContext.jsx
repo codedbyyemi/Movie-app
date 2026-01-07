@@ -1,73 +1,36 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { 
-  onAuthStateChanged, 
-  signInWithEmailAndPassword,
+// src/context/AuthContext.jsx
+import { createContext, useContext, useState, useEffect } from "react";
+import {
   createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
-  updateProfile
-} from 'firebase/auth';
-import { auth, googleProvider } from '../services/firebase';
+  onAuthStateChanged
+} from "firebase/auth";
+import { auth, googleProvider } from "../services/firebase";
 
 const AuthContext = createContext();
 
-export const useAuth = () => useContext(AuthContext);
-
-export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+export function AuthProvider({ children }) {
+  const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
+      setCurrentUser(user);
       setLoading(false);
     });
-
     return unsubscribe;
   }, []);
 
-  const signup = async (email, password, displayName) => {
-    try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      await updateProfile(userCredential.user, { displayName });
-      return userCredential.user;
-    } catch (error) {
-      throw error;
-    }
-  };
-
-  const login = async (email, password) => {
-    try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      return userCredential.user;
-    } catch (error) {
-      throw error;
-    }
-  };
-
-  const loginWithGoogle = async () => {
-    try {
-      const result = await signInWithPopup(auth, googleProvider);
-      return result.user;
-    } catch (error) {
-      throw error;
-    }
-  };
-  
-  const logout = async () => {
-    try {
-      await signOut(auth);
-    } catch (error) {
-      throw error;
-    }
-  };
-
   const value = {
-    user,
-    signup,
-    login,
-    loginWithGoogle,
-    logout
+    currentUser,
+    signup: (email, password) => 
+      createUserWithEmailAndPassword(auth, email, password),
+    login: (email, password) => 
+      signInWithEmailAndPassword(auth, email, password),
+    googleSignIn: () => signInWithPopup(auth, googleProvider),
+    logout: () => signOut(auth)
   };
 
   return (
@@ -75,4 +38,6 @@ export const AuthProvider = ({ children }) => {
       {!loading && children}
     </AuthContext.Provider>
   );
-};
+}
+
+export const useAuth = () => useContext(AuthContext);

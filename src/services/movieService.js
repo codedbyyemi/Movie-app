@@ -1,239 +1,247 @@
+// src/services/movieService.js - FINAL CORRECTED VERSION
+import { db } from "./firebase";
 import { 
   collection, 
   addDoc, 
   getDocs, 
-  doc, 
   deleteDoc, 
-  updateDoc,
+  doc, 
   query, 
-  where,
-  orderBy,
-  arrayUnion,
-} from 'firebase/firestore';
-import { db } from './firebase';
+  where 
+} from "firebase/firestore";
 
-const moviesCollection = collection(db, 'movies');
-const watchlistsCollection = collection(db, 'watchlists');
-const ratingsCollection = collection(db, 'ratings');
-
-export const movieService = {
-  // Upload movie (admin only)
-  async uploadMovie(movieData) {
-    try {
-      const docRef = await addDoc(moviesCollection, {
-        ...movieData,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        status: 'active'
-      });
-      return docRef.id;
-    } catch (error) {
-      console.error('Error uploading movie:', error);
-      throw error;
-    }
-  },
-
-  // Get all movies
-  async getMovies(filters = {}) {
-    try {
-      let q = query(moviesCollection, orderBy('createdAt', 'desc'));
-      
-      if (filters.genre) {
-        q = query(q, where('genre', 'array-contains', filters.genre));
-      }
-      
-      if (filters.year) {
-        q = query(q, where('year', '==', parseInt(filters.year)));
-      }
-      
-      if (filters.rating) {
-        q = query(q, where('rating', '>=', parseFloat(filters.rating)));
-      }
-      
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-    } catch (error) {
-      console.error('Error getting movies:', error);
-      throw error;
-    }
-  },
-
-  // Get movie by ID
-  async getMovieById(movieId) {
-    try {
-      const q = query(moviesCollection, where('__name__', '==', movieId));
-      const snapshot = await getDocs(q);
-      if (snapshot.empty) return null;
-      return {
-        id: snapshot.docs[0].id,
-        ...snapshot.docs[0].data()
-      };
-    } catch (error) {
-      console.error('Error getting movie:', error);
-      throw error;
-    }
-  },
-
-  // Get admin movies
-  async getAdminMovies(userId) {
-    try {
-      const q = query(moviesCollection, where('uploadedBy', '==', userId));
-      const snapshot = await getDocs(q);
-      return snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-      }));
-    } catch (error) {
-      console.error('Error getting admin movies:', error);
-      throw error;
-    }
-  },
-
-  // Delete movie
-  async deleteMovie(movieId) {
-    try {
-      await deleteDoc(doc(db, 'movies', movieId));
-    } catch (error) {
-      console.error('Error deleting movie:', error);
-      throw error;
-    }
-  },
-
-  // Watchlist operations
-  async addToWatchlist(userId, movie) {
-    try {
-      const q = query(watchlistsCollection, where('userId', '==', userId));
-      const snapshot = await getDocs(q);
-      
-      if (snapshot.empty) {
-        await addDoc(watchlistsCollection, {
-          userId,
-          movies: [movie],
-          updatedAt: new Date().toISOString()
-        });
-      } else {
-        const watchlistDoc = snapshot.docs[0];
-        await updateDoc(doc(db, 'watchlists', watchlistDoc.id), {
-          movies: arrayUnion(movie),
-          updatedAt: new Date().toISOString()
-        });
-      }
-    } catch (error) {
-      console.error('Error adding to watchlist:', error);
-      throw error;
-    }
-  },
-
-  async removeFromWatchlist(userId, movieId) {
-    try {
-      const q = query(watchlistsCollection, where('userId', '==', userId));
-      const snapshot = await getDocs(q);
-      
-      if (!snapshot.empty) {
-        const watchlistDoc = snapshot.docs[0];
-        const watchlistData = watchlistDoc.data();
-        const updatedMovies = watchlistData.movies.filter(m => m.id !== movieId);
-        
-        await updateDoc(doc(db, 'watchlists', watchlistDoc.id), {
-          movies: updatedMovies,
-          updatedAt: new Date().toISOString()
-        });
-      }
-    } catch (error) {
-      console.error('Error removing from watchlist:', error);
-      throw error;
-    }
-  },
-
-  async getWatchlist(userId) {
-    try {
-      const q = query(watchlistsCollection, where('userId', '==', userId));
-      const snapshot = await getDocs(q);
-      
-      if (snapshot.empty) return [];
-      return snapshot.docs[0].data().movies || [];
-    } catch (error) {
-      console.error('Error getting watchlist:', error);
-      throw error;
-    }
-  },
-
-  // Rating operations
-  async addRating(userId, movieId, rating) {
-    try {
-      await addDoc(ratingsCollection, {
-        userId,
-        movieId,
-        rating,
-        createdAt: new Date().toISOString()
-      });
-    } catch (error) {
-      console.error('Error adding rating:', error);
-      throw error;
-    }
-  },
-
-  async getUserRating(userId, movieId) {
-    try {
-      const q = query(
-        ratingsCollection, 
-        where('userId', '==', userId),
-        where('movieId', '==', movieId)
-      );
-      const snapshot = await getDocs(q);
-      
-      if (snapshot.empty) return null;
-      return snapshot.docs[0].data().rating;
-    } catch (error) {
-      console.error('Error getting user rating:', error);
-      throw error;
-    }
-  },
-
-  // Increment view count
-  async incrementViewCount(movieId) {
-    try {
-      const movieRef = doc(db, 'movies', movieId);
-      await updateDoc(movieRef, {
-        views: increment(1),
-        updatedAt: new Date().toISOString()
-      });
-    } catch (error) {
-      console.error('Error incrementing view count:', error);
-      throw error;
-    }
+// ========== MOVIE FUNCTIONS ==========
+export const uploadMovie = async (movieData) => {
+  try {
+    const docRef = await addDoc(collection(db, "movies"), {
+      ...movieData,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    });
+    return docRef.id;
+  } catch (error) {
+    console.error("Error uploading movie:", error);
+    throw error;
   }
 };
 
-// Export individual functions
-export const uploadMovie = (movieData) => movieService.uploadMovie(movieData);
-export const getMovies = (filters) => movieService.getMovies(filters);
-export const getMovieById = (movieId) => movieService.getMovieById(movieId);
-export const getAdminMovies = (userId) => movieService.getAdminMovies(userId);
-export const deleteMovie = (movieId) => movieService.deleteMovie(movieId);
-export const addToWatchlist = (userId, movie) => movieService.addToWatchlist(userId, movie);
-export const removeFromWatchlist = (userId, movieId) => movieService.removeFromWatchlist(userId, movieId);
-export const getWatchlist = (userId) => movieService.getWatchlist(userId);
-export const addRating = (userId, movieId, rating) => movieService.addRating(userId, movieId, rating);
-export const getUserRating = (userId, movieId) => movieService.getUserRating(userId, movieId);
-export const incrementViewCount = (movieId) => movieService.incrementViewCount(movieId);
-
-// Get video URL (fallback to dummy data if no Firebase video)
-export const getVideoUrl = (movieId) => {
-  // In production, this would fetch from Firebase Storage
-  // For demo, using sample videos
-  const sampleVideos = [
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
-    'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4'
-  ];
-  
-  // Use movieId to determine which sample video to use
-  const index = parseInt(movieId) % sampleVideos.length;
-  return sampleVideos[index];
+export const getAdminMovies = async () => {
+  try {
+    const querySnapshot = await getDocs(collection(db, "movies"));
+    return querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+  } catch (error) {
+    console.error("Error fetching movies:", error);
+    return [];
+  }
 };
+
+export const deleteMovie = async (movieId) => {
+  try {
+    await deleteDoc(doc(db, "movies", movieId));
+  } catch (error) {
+    console.error("Error deleting movie:", error);
+    throw error;
+  }
+};
+
+export const getMovies = async () => {
+  try {
+    const querySnapshot = await getDocs(collection(db, "movies"));
+    return querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+  } catch (error) {
+    console.error("Error fetching movies:", error);
+    return [];
+  }
+};
+
+// ========== WATCHLIST FUNCTIONS ==========
+export const addToWatchlist = async (userId, movieId, movieData) => {
+  try {
+    const docRef = await addDoc(collection(db, "watchlists"), {
+      userId,
+      movieId,
+      movieData,
+      addedAt: new Date().toISOString()
+    });
+    return docRef.id;
+  } catch (error) {
+    console.error("Error adding to watchlist:", error);
+    throw error;
+  }
+};
+
+export const removeFromWatchlist = async (watchlistId) => {
+  try {
+    await deleteDoc(doc(db, "watchlists", watchlistId));
+  } catch (error) {
+    console.error("Error removing from watchlist:", error);
+    throw error;
+  }
+};
+
+export const getUserWatchlist = async (userId) => {
+  try {
+    const q = query(
+      collection(db, "watchlists"),
+      where("userId", "==", userId)
+    );
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+  } catch (error) {
+    console.error("Error fetching watchlist:", error);
+    return [];
+  }
+};
+
+// KEEP THIS ONE - FIX FOR Watchlist.jsx IMPORT
+export const getWatchlist = getUserWatchlist;
+
+export const isInWatchlist = async (userId, movieId) => {
+  try {
+    const q = query(
+      collection(db, "watchlists"),
+      where("userId", "==", userId),
+      where("movieId", "==", movieId)
+    );
+    const querySnapshot = await getDocs(q);
+    return !querySnapshot.empty;
+  } catch (error) {
+    console.error("Error checking watchlist:", error);
+    return false;
+  }
+};
+
+// ========== RATING FUNCTIONS ==========
+export const addRating = async (userId, movieId, rating, review = "") => {
+  try {
+    const docRef = await addDoc(collection(db, "ratings"), {
+      userId,
+      movieId,
+      rating,
+      review,
+      createdAt: new Date().toISOString()
+    });
+    return docRef.id;
+  } catch (error) {
+    console.error("Error adding rating:", error);
+    throw error;
+  }
+};
+
+export const getMovieRatings = async (movieId) => {
+  try {
+    const q = query(
+      collection(db, "ratings"),
+      where("movieId", "==", movieId)
+    );
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }));
+  } catch (error) {
+    console.error("Error fetching ratings:", error);
+    return [];
+  }
+};
+
+export const getUserRating = async (userId, movieId) => {
+  try {
+    const q = query(
+      collection(db, "ratings"),
+      where("userId", "==", userId),
+      where("movieId", "==", movieId)
+    );
+    const querySnapshot = await getDocs(q);
+    if (!querySnapshot.empty) {
+      const doc = querySnapshot.docs[0];
+      return {
+        id: doc.id,
+        ...doc.data()
+      };
+    }
+    return null;
+  } catch (error) {
+    console.error("Error fetching user rating:", error);
+    return null;
+  }
+};
+
+// ========== MOCK FUNCTIONS FOR DEVELOPMENT ==========
+export const mockAddToWatchlist = async (userId, movieId, movieData) => {
+  console.log("Mock: Adding to watchlist", { movieId, title: movieData?.title });
+  alert(`Added "${movieData?.title}" to watchlist!`);
+  return "mock-watchlist-id-" + Date.now();
+};
+
+export const mockIsInWatchlist = async (userId, movieId) => {
+  console.log("Mock: Checking if movie is in watchlist", movieId);
+  // Check localStorage for mock data
+  const watchlist = JSON.parse(localStorage.getItem('mock-watchlist') || '[]');
+  return watchlist.some(item => item.movieId === movieId);
+};
+
+export const mockGetUserWatchlist = async (userId) => {
+  console.log("Mock: Getting user watchlist");
+  return JSON.parse(localStorage.getItem('mock-watchlist') || '[]');
+};
+
+// ADD THIS MOCK FUNCTION
+export const mockGetWatchlist = mockGetUserWatchlist;
+
+export const mockAddRating = async (userId, movieId, rating, review = "") => {
+  console.log("Mock: Adding rating", { movieId, rating });
+  alert(`Rated ${rating} stars!`);
+  return "mock-rating-id-" + Date.now();
+};
+
+export const mockGetUserRating = async (userId, movieId) => {
+  console.log("Mock: Getting user rating", movieId);
+  return null;
+};
+
+// ========== USER PROFILE FUNCTIONS ==========
+export const updateUserProfile = async (userId, profileData) => {
+  try {
+    await addDoc(collection(db, "users"), {
+      userId,
+      ...profileData,
+      updatedAt: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error("Error updating profile:", error);
+    throw error;
+  }
+};
+
+export const getUserProfile = async (userId) => {
+  try {
+    const q = query(
+      collection(db, "users"),
+      where("userId", "==", userId)
+    );
+    const querySnapshot = await getDocs(q);
+    if (!querySnapshot.empty) {
+      const doc = querySnapshot.docs[0];
+      return {
+        id: doc.id,
+        ...doc.data()
+      };
+    }
+    return null;
+  } catch (error) {
+    console.error("Error fetching user profile:", error);
+    return null;
+  }
+};
+
+// NO DUPLICATE EXPORTS HERE - THE FILE ENDS HERE

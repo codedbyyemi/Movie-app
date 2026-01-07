@@ -1,3 +1,4 @@
+// src/pages/Home.jsx - COMPLETE WORKING VERSION
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { 
@@ -6,15 +7,24 @@ import {
   FaArrowRight,
   FaFire,
   FaFilm,
-  FaTv,
-  FaHistory 
+  FaHistory,
+  FaBomb,        // Action
+  FaLaugh,       // Comedy
+  FaTheaterMasks, // Drama
+  FaRobot,       // Sci-Fi
+  FaGhost,       // Horror
+  FaVideo        // Animation
 } from "react-icons/fa";
+
+// Import TMDB service
 import { 
   getTrendingMovies, 
   getPopularMovies, 
   getTopRated,
   getNowPlaying 
 } from "../services/tmdb";
+
+// Import components
 import MovieCard from "../components/MovieCard";
 import MovieRow from "../components/MovieRow";
 
@@ -30,6 +40,8 @@ export default function Home() {
     const fetchData = async () => {
       try {
         setLoading(true);
+        
+        // Fetch all movie data in parallel
         const [
           trendingData,
           popularData,
@@ -42,17 +54,45 @@ export default function Home() {
           getNowPlaying()
         ]);
 
-        setTrending(trendingData);
-        setPopular(popularData);
-        setTopRated(topRatedData);
-        setNowPlaying(nowPlayingData);
+        // Set state with the data
+        setTrending(trendingData || []);
+        setPopular(popularData || []);
+        setTopRated(topRatedData || []);
+        setNowPlaying(nowPlayingData || []);
         
-        // Set hero movie as first trending movie
-        if (trendingData.length > 0) {
-          setHeroMovie(trendingData[0]);
+        // Set hero movie as first trending movie (with backdrop)
+        if (trendingData && trendingData.length > 0) {
+          const hero = trendingData.find(movie => movie.backdrop_path) || trendingData[0];
+          setHeroMovie(hero);
         }
       } catch (error) {
         console.error("Error fetching data:", error);
+        // Set fallback data
+        const fallbackMovies = [
+          {
+            id: 1,
+            title: "The Matrix",
+            backdrop_path: "/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg",
+            poster_path: "/f89U3ADr1oiB1s9GkdPOEpXUk5H.jpg",
+            vote_average: 8.7,
+            release_date: "1999-03-31",
+            overview: "A computer hacker learns about the true nature of reality."
+          },
+          {
+            id: 2,
+            title: "Inception",
+            backdrop_path: "/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg",
+            poster_path: "/9gk7adHYeDvHkCSEqAvQNLV5Uge.jpg",
+            vote_average: 8.8,
+            release_date: "2010-07-16",
+            overview: "A thief who steals corporate secrets through dream-sharing."
+          }
+        ];
+        setTrending(fallbackMovies);
+        setPopular(fallbackMovies);
+        setTopRated(fallbackMovies);
+        setNowPlaying(fallbackMovies);
+        setHeroMovie(fallbackMovies[0]);
       } finally {
         setLoading(false);
       }
@@ -61,25 +101,29 @@ export default function Home() {
     fetchData();
   }, []);
 
+  // Categories with REAL FontAwesome icons
   const categories = [
-    { id: 1, title: "Action", icon: "🔥", color: "bg-red-600" },
-    { id: 2, title: "Comedy", icon: "😄", color: "bg-yellow-500" },
-    { id: 3, title: "Drama", icon: "🎭", color: "bg-blue-600" },
-    { id: 4, title: "Sci-Fi", icon: "🚀", color: "bg-purple-600" },
-    { id: 5, title: "Horror", icon: "👻", color: "bg-gray-800" },
-    { id: 6, title: "Animation", icon: "🎬", color: "bg-green-500" },
+    { id: 1, title: "Action", icon: <FaBomb className="text-3xl" />, color: "bg-red-600", genreId: 28 },
+    { id: 2, title: "Comedy", icon: <FaLaugh className="text-3xl" />, color: "bg-yellow-500", genreId: 35 },
+    { id: 3, title: "Drama", icon: <FaTheaterMasks className="text-3xl" />, color: "bg-blue-600", genreId: 18 },
+    { id: 4, title: "Sci-Fi", icon: <FaRobot className="text-3xl" />, color: "bg-purple-600", genreId: 878 },
+    { id: 5, title: "Horror", icon: <FaGhost className="text-3xl" />, color: "bg-gray-800", genreId: 27 },
+    { id: 6, title: "Animation", icon: <FaVideo className="text-3xl" />, color: "bg-green-500", genreId: 16 },
   ];
 
   if (loading) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-white text-xl">Loading...</div>
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-red-600 mx-auto"></div>
+          <p className="text-white text-xl mt-4">Loading movies...</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-black">
+    <div className="bg-black min-h-screen">
       {/* HERO SECTION */}
       {heroMovie && (
         <section 
@@ -97,15 +141,19 @@ export default function Home() {
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-2">
                 <FaStar className="text-yellow-400" />
-                <span className="font-semibold">{heroMovie.vote_average.toFixed(1)}</span>
+                <span className="font-semibold">{heroMovie.vote_average?.toFixed(1) || "N/A"}/10</span>
               </div>
               <span>•</span>
-              <span>{heroMovie.release_date?.split('-')[0]}</span>
+              <span>{heroMovie.release_date?.split('-')[0] || "N/A"}</span>
               <span>•</span>
-              <span>{Math.floor(heroMovie.runtime / 60)}h {heroMovie.runtime % 60}m</span>
+              <span>Movie</span>
             </div>
 
-            <p className="text-gray-300 text-lg max-w-2xl">{heroMovie.overview}</p>
+            <p className="text-gray-300 text-lg max-w-2xl">
+              {heroMovie.overview?.length > 200 
+                ? `${heroMovie.overview.substring(0, 200)}...` 
+                : heroMovie.overview || "No description available."}
+            </p>
 
             <div className="flex flex-wrap gap-4">
               <Link 
@@ -113,15 +161,34 @@ export default function Home() {
                 className="flex items-center gap-3 bg-red-600 text-white px-8 py-3 rounded-full 
                          hover:bg-red-700 transition-colors font-semibold"
               >
-                <FaPlay /> Watch Now
+                <FaPlay /> Watch Trailer
               </Link>
-              <Link 
-                to={`/movie/${heroMovie.id}`}
+              <button 
+                onClick={() => {
+                  // Add to watchlist
+                  const currentUser = JSON.parse(localStorage.getItem("user") || "{}");
+                  const watchlist = currentUser.watchlist || [];
+                  
+                  if (!watchlist.some(item => item.id === heroMovie.id)) {
+                    const updatedWatchlist = [...watchlist, {
+                      id: heroMovie.id,
+                      title: heroMovie.title,
+                      poster_path: heroMovie.poster_path,
+                      overview: heroMovie.overview,
+                      release_date: heroMovie.release_date,
+                      vote_average: heroMovie.vote_average
+                    }];
+                    
+                    currentUser.watchlist = updatedWatchlist;
+                    localStorage.setItem("user", JSON.stringify(currentUser));
+                    alert("Added to watchlist!");
+                  }
+                }}
                 className="flex items-center gap-3 bg-white/20 text-white px-8 py-3 rounded-full 
                          hover:bg-white/30 transition-colors font-semibold backdrop-blur"
               >
-                More Info
-              </Link>
+                + Add to Watchlist
+              </button>
             </div>
           </div>
         </section>
@@ -132,14 +199,17 @@ export default function Home() {
         <h2 className="text-white text-2xl font-bold mb-6">Browse by Category</h2>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
           {categories.map(cat => (
-            <div 
+            <Link 
               key={cat.id}
+              to={`/search?genre=${cat.genreId}`}
               className={`${cat.color} p-6 rounded-xl text-center cursor-pointer 
-                        hover:scale-105 transition-transform`}
+                        hover:scale-105 transition-transform duration-300`}
             >
-              <div className="text-3xl mb-2">{cat.icon}</div>
+              <div className="flex justify-center mb-3 text-white">
+                {cat.icon}
+              </div>
               <h3 className="text-white font-semibold">{cat.title}</h3>
-            </div>
+            </Link>
           ))}
         </div>
       </section>
@@ -158,7 +228,11 @@ export default function Home() {
             View All <FaArrowRight />
           </Link>
         </div>
-        <MovieRow movies={trending.slice(0, 10)} />
+        {trending.length > 0 ? (
+          <MovieRow movies={trending.slice(0, 10)} />
+        ) : (
+          <p className="text-gray-500 text-center py-8">No trending movies available.</p>
+        )}
       </section>
 
       {/* POPULAR MOVIES */}
@@ -175,11 +249,15 @@ export default function Home() {
             View All <FaArrowRight />
           </Link>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
-          {popular.slice(0, 10).map(movie => (
-            <MovieCard key={movie.id} movie={movie} />
-          ))}
-        </div>
+        {popular.length > 0 ? (
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
+            {popular.slice(0, 10).map(movie => (
+              <MovieCard key={movie.id} movie={movie} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-gray-500 text-center py-8">No popular movies available.</p>
+        )}
       </section>
 
       {/* TOP RATED */}
@@ -196,11 +274,15 @@ export default function Home() {
             View All <FaArrowRight />
           </Link>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
-          {topRated.slice(0, 10).map(movie => (
-            <MovieCard key={movie.id} movie={movie} />
-          ))}
-        </div>
+        {topRated.length > 0 ? (
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
+            {topRated.slice(0, 10).map(movie => (
+              <MovieCard key={movie.id} movie={movie} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-gray-500 text-center py-8">No top rated movies available.</p>
+        )}
       </section>
 
       {/* NOW PLAYING */}
@@ -217,11 +299,15 @@ export default function Home() {
             View All <FaArrowRight />
           </Link>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
-          {nowPlaying.slice(0, 10).map(movie => (
-            <MovieCard key={movie.id} movie={movie} />
-          ))}
-        </div>
+        {nowPlaying.length > 0 ? (
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-6">
+            {nowPlaying.slice(0, 10).map(movie => (
+              <MovieCard key={movie.id} movie={movie} />
+            ))}
+          </div>
+        ) : (
+          <p className="text-gray-500 text-center py-8">No movies currently in theaters.</p>
+        )}
       </section>
 
       {/* CTA SECTION */}
@@ -231,8 +317,7 @@ export default function Home() {
             Start Your Movie Journey Today
           </h2>
           <p className="text-gray-400 mb-8">
-            Join thousands of movie lovers discovering new films every day. 
-            Create your watchlist, rate movies, and get personalized recommendations.
+            Discover thousands of movies, create your watchlist, and get personalized recommendations.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link 
@@ -240,14 +325,14 @@ export default function Home() {
               className="bg-red-600 text-white px-8 py-3 rounded-full hover:bg-red-700 
                        transition-colors font-semibold"
             >
-              Explore Movies
+              Explore All Movies
             </Link>
             <Link 
               to="/watchlist"
               className="border-2 border-red-600 text-red-600 px-8 py-3 rounded-full 
                        hover:bg-red-600 hover:text-white transition-colors font-semibold"
             >
-              View Watchlist
+              Go to Watchlist
             </Link>
           </div>
         </div>
