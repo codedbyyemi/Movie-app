@@ -1,5 +1,5 @@
-// src/pages/Search.jsx - ENHANCED VERSION (Search + Explore)
-import { useState, useEffect } from "react";
+// src/pages/Search.jsx - FIXED FOR LETTER SEARCH
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams, useLocation, Link } from "react-router-dom";
 import { 
   searchMovies, 
@@ -12,8 +12,6 @@ import {
 } from "../services/tmdb";
 import MovieCard from "../components/MovieCard";
 import MovieRow from "../components/MovieRow";
-
-// Import icons
 import { 
   FaFire, FaStar, FaFilm, FaHistory,
   FaBomb, FaLaugh, FaTheaterMasks, FaRobot,
@@ -27,7 +25,7 @@ export default function Search() {
   const location = useLocation();
   const [movies, setMovies] = useState([]);
   const [genres, setGenres] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState(searchParams.get("q") || "");
   const [selectedGenre, setSelectedGenre] = useState(searchParams.get("genre") || "");
   const [activeFilter, setActiveFilter] = useState(searchParams.get("filter") || "");
@@ -40,20 +38,24 @@ export default function Search() {
   const [topRatedMovies, setTopRatedMovies] = useState([]);
   const [nowPlayingMovies, setNowPlayingMovies] = useState([]);
 
+  // Cache for A-Z results - key is letter, value is movie array
+  const [moviesCache, setMoviesCache] = useState({});
+  const searchTimeoutRef = useRef(null);
+
   // Genre icon and color mappings
   const genreIcons = {
-    28: <FaBomb className="text-2xl" />,        // Action
-    35: <FaLaugh className="text-2xl" />,       // Comedy
-    18: <FaTheaterMasks className="text-2xl" />, // Drama
-    878: <FaRobot className="text-2xl" />,      // Sci-Fi
-    27: <FaGhost className="text-2xl" />,       // Horror
-    16: <FaVideo className="text-2xl" />,       // Animation
-    10749: <FaHeart className="text-2xl" />,    // Romance
-    14: <FaMagic className="text-2xl" />,       // Fantasy
-    9648: <FaQuestion className="text-2xl" />,  // Mystery
-    36: <FaGlobe className="text-2xl" />,       // History
-    80: <FaMask className="text-2xl" />,        // Crime
-    53: <FaCarCrash className="text-2xl" />,    // Thriller
+    28: <FaBomb className="text-2xl" />,
+    35: <FaLaugh className="text-2xl" />,
+    18: <FaTheaterMasks className="text-2xl" />,
+    878: <FaRobot className="text-2xl" />,
+    27: <FaGhost className="text-2xl" />,
+    16: <FaVideo className="text-2xl" />,
+    10749: <FaHeart className="text-2xl" />,
+    14: <FaMagic className="text-2xl" />,
+    9648: <FaQuestion className="text-2xl" />,
+    36: <FaGlobe className="text-2xl" />,
+    80: <FaMask className="text-2xl" />,
+    53: <FaCarCrash className="text-2xl" />,
   };
 
   const genreColors = {
@@ -76,7 +78,6 @@ export default function Search() {
       try {
         setLoading(true);
         
-        // Get URL parameters
         const searchQuery = searchParams.get("q") || "";
         const genreId = searchParams.get("genre") || "";
         const filter = searchParams.get("filter") || "";
@@ -86,7 +87,7 @@ export default function Search() {
         setActiveFilter(filter);
 
         // Determine if we're in explore mode
-        const isExploring = !searchQuery.trim() && !filter;
+        const isExploring = !searchQuery.trim() && !filter && !genreId;
         setIsExploreMode(isExploring);
 
         // Load genres
@@ -94,9 +95,14 @@ export default function Search() {
         setGenres(genresData || []);
 
         if (searchQuery) {
-          // Perform search
-          const result = await searchMovies(searchQuery);
-          setMovies(result?.results || []);
+          // If it's a single letter, show movies starting with that letter
+          if (searchQuery.length === 1 && /^[A-Za-z]$/.test(searchQuery)) {
+            await handleLetterSearch(searchQuery);
+          } else {
+            // Regular search for movie names
+            const result = await searchMovies(searchQuery);
+            setMovies(result?.results || []);
+          }
         } 
         else if (genreId) {
           // Show specific genre
@@ -122,9 +128,163 @@ export default function Search() {
     loadData();
   }, [searchParams, location]);
 
+  // Handle live search as user types
+  const handleQueryChange = async (newQuery) => {
+    setQuery(newQuery);
+    
+    // Clear previous timeout
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
+    }
+    
+    // Set new timeout for debouncing
+    searchTimeoutRef.current = setTimeout(async () => {
+      if (!newQuery.trim()) {
+        // Empty search - show popular movies
+        setIsExploreMode(true);
+        setSelectedGenre("");
+        setActiveFilter("");
+        setMovies(popularMovies);
+        return;
+      }
+      
+      setLoading(true);
+      setIsExploreMode(false);
+      
+      // If it's a single letter (A-Z), show movies starting with that letter
+      if (newQuery.length === 1 && /^[A-Za-z]$/.test(newQuery)) {
+        await handleLetterSearch(newQuery);
+      } 
+      // If it's multiple letters, search for movies
+      else {
+        const result = await searchMovies(newQuery);
+        setMovies(result || []);
+      }
+      
+      setLoading(false);
+    }, 300); // 300ms debounce
+  };
+
+  // FIXED: Handle letter search (when user types a single letter)
+  const handleLetterSearch = async (letter) => {
+    const uppercaseLetter = letter.toUpperCase();
+    
+    // Check cache first
+    if (moviesCache[uppercaseLetter]) {
+      console.log(`Using cached results for letter: ${uppercaseLetter}`);
+      setMovies(moviesCache[uppercaseLetter]);
+      return;
+    }
+    
+    try {
+      // Fetch movies that might start with this letter
+      // We'll search for movies with the letter as first character
+      const searchResults = [];
+      
+      // Search with different patterns to get more results
+      const patterns = [
+        `${letter}`,           // Basic search
+        `${letter} `,          // Letter with space (for movies starting with the letter)
+        `${letter.toUpperCase()}`  // Uppercase version
+      ];
+      
+      // Try different search patterns
+      for (const pattern of patterns) {
+        try {
+          const result = await searchMovies(pattern);
+          if (result?.results) {
+            searchResults.push(...result.results);
+          }
+        } catch (error) {
+          console.error(`Error searching with pattern "${pattern}":`, error);
+        }
+        
+        // Small delay to avoid rate limiting
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      
+      // Filter movies that actually start with the letter
+      const filteredMovies = searchResults.filter(movie => {
+        if (!movie.title) return false;
+        const firstLetter = movie.title.charAt(0).toUpperCase();
+        return firstLetter === uppercaseLetter;
+      });
+      
+      // Remove duplicates by movie ID
+      const uniqueMovies = Array.from(new Map(filteredMovies.map(movie => [movie.id, movie])).values());
+      
+      console.log(`Found ${uniqueMovies.length} movies starting with ${uppercaseLetter}`);
+      
+      // Cache the results
+      if (uniqueMovies.length > 0) {
+        setMoviesCache(prev => ({
+          ...prev,
+          [uppercaseLetter]: uniqueMovies
+        }));
+      }
+      
+      setMovies(uniqueMovies);
+      
+    } catch (error) {
+      console.error("Error in letter search:", error);
+      
+      // Fallback: show popular movies starting with the letter
+      try {
+        const popular = await getPopularMovies();
+        const filteredPopular = popular.filter(movie => {
+          if (!movie.title) return false;
+          const firstLetter = movie.title.charAt(0).toUpperCase();
+          return firstLetter === uppercaseLetter;
+        });
+        
+        if (filteredPopular.length > 0) {
+          setMovies(filteredPopular);
+          
+          // Cache these results too
+          setMoviesCache(prev => ({
+            ...prev,
+            [uppercaseLetter]: filteredPopular
+          }));
+        } else {
+          setMovies([]);
+        }
+      } catch (fallbackError) {
+        console.error("Fallback search also failed:", fallbackError);
+        setMovies([]);
+      }
+    }
+  };
+
+  // Enhanced letter search with pagination support
+  const searchMoviesByFirstLetter = async (letter, page = 1) => {
+    const uppercaseLetter = letter.toUpperCase();
+    
+    try {
+      // Use discover endpoint with filtering by popularity
+      const response = await fetch(
+        `https://api.themoviedb.org/3/discover/movie?api_key=${process.env.REACT_APP_TMDB_API_KEY}&page=${page}&sort_by=popularity.desc`
+      );
+      
+      const data = await response.json();
+      const allMovies = data.results || [];
+      
+      // Filter movies starting with the letter
+      const filteredMovies = allMovies.filter(movie => {
+        if (!movie.title) return false;
+        const firstLetter = movie.title.charAt(0).toUpperCase();
+        return firstLetter === uppercaseLetter;
+      });
+      
+      return filteredMovies;
+      
+    } catch (error) {
+      console.error("Error in enhanced letter search:", error);
+      return [];
+    }
+  };
+
   const loadExploreData = async () => {
     try {
-      // Load different movie sets for each section
       const [
         popularData,
         trendingData,
@@ -141,11 +301,8 @@ export default function Search() {
       setTrendingMovies(trendingData || []);
       setTopRatedMovies(topRatedData || []);
       setNowPlayingMovies(nowPlayingData || []);
-      
-      // Show popular movies by default in explore mode
       setMovies(popularData || []);
 
-      // Load movies for genre sections (Action, Comedy, etc.)
       const keyGenres = [28, 35, 18, 878, 27, 16, 10749, 14];
       const genrePromises = keyGenres.map(genreId => 
         getMoviesByGenre(genreId).then(movies => ({ genreId, movies }))
@@ -165,20 +322,25 @@ export default function Search() {
 
   const handleSearch = async (searchQuery) => {
     if (!searchQuery.trim()) {
-      // Clear search - go back to explore
-      setQuery("");
       setIsExploreMode(true);
-      await loadExploreData();
+      setSelectedGenre("");
+      setActiveFilter("");
+      setMovies(popularMovies);
       return;
     }
 
     try {
       setLoading(true);
-      setSelectedGenre("");
-      setActiveFilter("");
       setIsExploreMode(false);
-      const result = await searchMovies(searchQuery);
-      setMovies(result?.results || []);
+      
+      // If it's a single letter, use letter search
+      if (searchQuery.length === 1 && /^[A-Za-z]$/.test(searchQuery)) {
+        await handleLetterSearch(searchQuery);
+      } else {
+        // Regular search
+        const result = await searchMovies(searchQuery);
+        setMovies(result || []);
+      }
     } catch (error) {
       console.error("Search error:", error);
       setMovies([]);
@@ -189,10 +351,9 @@ export default function Search() {
 
   const handleGenreClick = async (genreId) => {
     if (!genreId) {
-      // Clear genre filter
+      setIsExploreMode(true);
       setSelectedGenre("");
       setActiveFilter("");
-      setIsExploreMode(true);
       setMovies(popularMovies);
       return;
     }
@@ -263,6 +424,12 @@ export default function Search() {
   };
 
   const getPageTitle = () => {
+    if (query) {
+      if (query.length === 1 && /^[A-Za-z]$/.test(query)) {
+        return `Movies Starting with "${query.toUpperCase()}"`;
+      }
+      return `Search: "${query}"`;
+    }
     if (selectedGenre) return `Explore ${getGenreName(selectedGenre)} Movies`;
     if (activeFilter) {
       switch(activeFilter) {
@@ -273,7 +440,6 @@ export default function Search() {
         default: return 'Movies';
       }
     }
-    if (query) return `Search: "${query}"`;
     return 'Explore Movies';
   };
 
@@ -286,11 +452,13 @@ export default function Search() {
             {getPageTitle()}
           </h1>
           <p className="text-gray-400 text-lg mb-8">
-            {isExploreMode 
+            {query 
+              ? query.length === 1 && /^[A-Za-z]$/.test(query)
+                ? `Movies starting with the letter "${query.toUpperCase()}"`
+                : `Found ${movies.length} results for "${query}"`
+              : isExploreMode 
               ? "Browse through thousands of movies across all genres"
-              : query 
-                ? `Found ${movies.length} results for "${query}"`
-                : `Discover amazing ${selectedGenre ? getGenreName(selectedGenre).toLowerCase() : ''} movies`
+              : `Discover amazing ${selectedGenre ? getGenreName(selectedGenre).toLowerCase() : ''} movies`
             }
           </p>
 
@@ -300,9 +468,9 @@ export default function Search() {
               <FaSearch className="absolute left-5 top-1/2 transform -translate-y-1/2 text-gray-400 text-xl" />
               <input
                 type="text"
-                placeholder="Search for movies, genres, actors..."
+                placeholder="Type any letter (A-Z) or movie name..."
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => handleQueryChange(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleSearch(query)}
                 className="w-full bg-gray-800 text-white pl-14 pr-12 py-4 rounded-xl 
                          border border-gray-700 focus:outline-none focus:border-red-500 
@@ -310,7 +478,7 @@ export default function Search() {
               />
               {query && (
                 <button
-                  onClick={() => handleSearch("")}
+                  onClick={() => handleQueryChange("")}
                   className="absolute right-4 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-white"
                 >
                   <FaTimes />
@@ -331,7 +499,7 @@ export default function Search() {
                 <button
                   onClick={() => handleGenreClick("")}
                   className={`flex items-center gap-3 px-5 py-3 rounded-xl whitespace-nowrap transition-all ${
-                    !selectedGenre && !activeFilter && !query
+                    !selectedGenre && !activeFilter && !query && isExploreMode
                       ? "bg-red-600 text-white" 
                       : "bg-gray-800 text-gray-300 hover:bg-gray-700"
                   }`}
@@ -362,10 +530,10 @@ export default function Search() {
 
       {/* MAIN CONTENT */}
       <div className="max-w-7xl mx-auto p-6">
-        {isExploreMode && !selectedGenre && !activeFilter ? (
+        {isExploreMode && !selectedGenre && !activeFilter && !query ? (
           // EXPLORE MODE - SHOW ALL SECTIONS
           <>
-            {/* GENRE SECTIONS - EACH WITH DIFFERENT MOVIES */}
+            {/* GENRE SECTIONS */}
             {Object.entries(genreSections).map(([genreId, genreMovies]) => (
               genreMovies?.length > 0 && (
                 <section key={genreId} className="mb-12">
@@ -530,7 +698,9 @@ export default function Search() {
             <div className="flex items-center justify-between mb-8">
               <h2 className="text-2xl font-bold">
                 {query 
-                  ? `Search Results for "${query}"`
+                  ? query.length === 1 && /^[A-Za-z]$/.test(query)
+                    ? `Movies starting with "${query.toUpperCase()}"`
+                    : `Search Results for "${query}"`
                   : selectedGenre 
                     ? `${getGenreName(selectedGenre)} Movies`
                     : activeFilter === 'trending' ? 'Trending Movies'
@@ -558,23 +728,37 @@ export default function Search() {
               </div>
             ) : (
               <div className="text-center py-20 bg-gradient-to-br from-gray-900 to-black rounded-2xl border border-gray-800">
-                <div className="text-8xl mb-6">🎬</div>
-                <h3 className="text-3xl font-bold mb-3">
-                  {query ? "No Movies Found" : "No Movies Available"}
-                </h3>
-                <p className="text-gray-400 mb-8 max-w-md mx-auto">
-                  {query 
-                    ? `We couldn't find any movies matching "${query}". Try a different search.`
-                    : "Unable to load movies. Please check your connection and try again."}
-                </p>
-                {query && (
-                  <button
-                    onClick={() => handleSearch("")}
-                    className="bg-red-600 hover:bg-red-700 text-white px-8 py-3 rounded-xl font-semibold transition-colors"
-                  >
-                    Browse Popular Movies
-                  </button>
+                {query && query.length === 1 && /^[A-Za-z]$/.test(query) ? (
+                  <>
+                    <div className="text-8xl mb-6">🔤</div>
+                    <h3 className="text-3xl font-bold mb-3">
+                      No Movies Starting with "{query.toUpperCase()}"
+                    </h3>
+                    <p className="text-gray-400 mb-8 max-w-md mx-auto">
+                      We couldn't find any movies starting with the letter "{query.toUpperCase()}" in our database.
+                      Try another letter or search for a movie name directly.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="text-8xl mb-6">🎬</div>
+                    <h3 className="text-3xl font-bold mb-3">
+                      {query ? "No Movies Found" : "No Movies Available"}
+                    </h3>
+                    <p className="text-gray-400 mb-8 max-w-md mx-auto">
+                      {query 
+                        ? `We couldn't find any movies matching "${query}". Try a different search or browse by letter.`
+                        : "Unable to load movies. Please check your connection and try again."}
+                    </p>
+                  </>
                 )}
+                
+                <button
+                  onClick={() => handleQueryChange("")}
+                  className="mt-6 bg-red-600 hover:bg-red-700 text-white px-8 py-3 rounded-xl font-semibold transition-colors"
+                >
+                  Browse Popular Movies
+                </button>
               </div>
             )}
           </>

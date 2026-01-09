@@ -1,55 +1,177 @@
-// src/components/MovieRow.jsx - UPDATED FOR TMDB
-import { FaArrowRight } from "react-icons/fa";
+// src/components/MovieRow.jsx - ENHANCED VERSION
+import { useState, useRef } from "react";
 import MovieCard from "./MovieCard";
+import { FaChevronLeft, FaChevronRight } from "react-icons/fa";
 
-export default function MovieRow({ movies = [] }) {
-  const scrollRight = () => {
-    const container = document.getElementById("movieRowContainer");
-    if (container) {
-      container.scrollBy({ left: 300, behavior: "smooth" });
-    }
+const MovieRow = ({ title, movies = [], subtitle = "", showViewAll = false, viewAllLink = "#", rowId = "" }) => {
+  const [scrollPosition, setScrollPosition] = useState(0);
+  const [isScrolling, setIsScrolling] = useState(false);
+  const rowRef = useRef(null);
+  const containerRef = useRef(null);
+
+  const SCROLL_AMOUNT = 400;
+
+  const scrollLeft = () => {
+    if (!rowRef.current || isScrolling) return;
+    
+    setIsScrolling(true);
+    const newPosition = Math.max(0, scrollPosition - SCROLL_AMOUNT);
+    rowRef.current.scrollTo({
+      left: newPosition,
+      behavior: 'smooth'
+    });
+    setScrollPosition(newPosition);
+    
+    setTimeout(() => setIsScrolling(false), 300);
   };
 
-  // If no movies, show placeholder
+  const scrollRight = () => {
+    if (!rowRef.current || isScrolling) return;
+    
+    setIsScrolling(true);
+    const maxScroll = rowRef.current.scrollWidth - rowRef.current.clientWidth;
+    const newPosition = Math.min(maxScroll, scrollPosition + SCROLL_AMOUNT);
+    rowRef.current.scrollTo({
+      left: newPosition,
+      behavior: 'smooth'
+    });
+    setScrollPosition(newPosition);
+    
+    setTimeout(() => setIsScrolling(false), 300);
+  };
+
+  const canScrollLeft = scrollPosition > 0;
+  const canScrollRight = rowRef.current && 
+    scrollPosition < (rowRef.current.scrollWidth - rowRef.current.clientWidth - 10);
+
   if (!movies || movies.length === 0) {
     return (
-      <div className="relative mt-8 px-6 md:px-14">
-        <div className="flex gap-4 overflow-x-auto">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="w-48 h-64 bg-gray-800 rounded-lg flex-shrink-0 animate-pulse"
-            />
-          ))}
+      <div className="mb-12">
+        <div className="flex items-center justify-between mb-6">
+          <div>
+            <h2 className="text-2xl font-bold text-white">{title}</h2>
+            {subtitle && <p className="text-gray-400 text-sm">{subtitle}</p>}
+          </div>
         </div>
-        <div className="absolute right-2 top-1/2 -translate-y-1/2 p-3 bg-black bg-opacity-70 text-white rounded-full">
-          <FaArrowRight size={20} />
+        <div className="text-center py-12 bg-gray-900/50 rounded-xl">
+          <p className="text-gray-400">No movies available</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="relative mt-8 px-6 md:px-14">
-      {/* Scrollable row */}
-      <div
-        id="movieRowContainer"
-        className="flex gap-4 overflow-x-auto scrollbar-hide pb-4"
-      >
-        {movies.map((movie) => (
-          <div key={movie.id} className="w-48 flex-shrink-0">
-            <MovieCard movie={movie} />
-          </div>
-        ))}
+    <div className="mb-12" id={rowId}>
+      {/* Header */}
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="text-2xl font-bold text-white">{title}</h2>
+          {subtitle && <p className="text-gray-400 text-sm">{subtitle}</p>}
+        </div>
+        
+        {showViewAll && (
+          <a
+            href={viewAllLink}
+            className="text-red-400 hover:text-red-300 text-sm font-semibold flex items-center gap-1 transition-colors"
+          >
+            View All <FaChevronRight className="text-xs" />
+          </a>
+        )}
       </div>
 
-      {/* Right scroll button */}
-      <div
-        onClick={scrollRight}
-        className="absolute right-2 top-1/2 -translate-y-1/2 p-3 bg-black bg-opacity-70 text-white rounded-full cursor-pointer shadow-lg hover:bg-opacity-90 hover:scale-110 transition transform z-10"
-      >
-        <FaArrowRight size={20} />
+      {/* Scroll Container */}
+      <div className="relative group" ref={containerRef}>
+        {/* Left Scroll Button */}
+        {canScrollLeft && (
+          <button
+            onClick={scrollLeft}
+            className="absolute left-0 top-1/2 -translate-y-1/2 -translate-x-4 z-20 
+                     bg-black/80 text-white p-3 rounded-full opacity-0 group-hover:opacity-100 
+                     hover:bg-black transition-all duration-300 shadow-xl"
+            aria-label="Scroll left"
+          >
+            <FaChevronLeft />
+          </button>
+        )}
+
+        {/* Movies Row */}
+        <div
+          ref={rowRef}
+          className="flex gap-4 overflow-x-auto scrollbar-hide scroll-smooth pb-4"
+          onScroll={(e) => setScrollPosition(e.target.scrollLeft)}
+        >
+          {movies.map((movie, index) => (
+            <div
+              key={`${movie.id}-${index}`}
+              className="flex-none w-44 first:ml-0 last:mr-0"
+            >
+              <MovieCard 
+                movie={movie} 
+                size="medium"
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Right Scroll Button */}
+        {canScrollRight && (
+          <button
+            onClick={scrollRight}
+            className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-4 z-20 
+                     bg-black/80 text-white p-3 rounded-full opacity-0 group-hover:opacity-100 
+                     hover:bg-black transition-all duration-300 shadow-xl"
+            aria-label="Scroll right"
+          >
+            <FaChevronRight />
+          </button>
+        )}
+
+        {/* Scroll Indicators */}
+        <div className="flex justify-center gap-1 mt-4">
+          {Array.from({ length: Math.ceil(movies.length / 5) }).map((_, index) => {
+            const isActive = Math.floor(scrollPosition / SCROLL_AMOUNT) === index;
+            return (
+              <button
+                key={index}
+                onClick={() => {
+                  const targetPosition = index * SCROLL_AMOUNT;
+                  rowRef.current?.scrollTo({
+                    left: targetPosition,
+                    behavior: 'smooth'
+                  });
+                  setScrollPosition(targetPosition);
+                }}
+                className={`w-2 h-2 rounded-full transition-all ${
+                  isActive ? 'bg-red-600 w-6' : 'bg-gray-700 hover:bg-gray-600'
+                }`}
+                aria-label={`Go to page ${index + 1}`}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Progress Bar */}
+      <div className="h-1 bg-gray-800 rounded-full mt-4 overflow-hidden">
+        <div 
+          className="h-full bg-red-600 transition-all duration-300"
+          style={{
+            width: rowRef.current 
+              ? `${(scrollPosition / (rowRef.current.scrollWidth - rowRef.current.clientWidth)) * 100}%` 
+              : '0%'
+          }}
+        />
       </div>
     </div>
   );
-}
+};
+
+// Default props
+MovieRow.defaultProps = {
+  movies: [],
+  showViewAll: false,
+  viewAllLink: "#",
+  rowId: ""
+};
+
+export default MovieRow;

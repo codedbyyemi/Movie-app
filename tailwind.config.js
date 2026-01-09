@@ -19,6 +19,7 @@ export default {
           800: '#991b1b',
           900: '#7f1d1d',
         },
+        border: 'hsl(var(--border))',
       },
       animation: {
         'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',

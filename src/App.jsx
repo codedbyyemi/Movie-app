@@ -9,6 +9,8 @@ import Watchlist from './pages/Watchlist';
 import VideoPlayer from './pages/VideoPlayer';
 import Search from './pages/Search';  // Import your Search component
 import MovieDetails from './pages/MovieDetails';
+import Favorites from "./pages/Favorites";
+import NotFound from "./pages/NotFound";
 
 
 // Navbar component
@@ -80,6 +82,8 @@ export default function App() {
         <Route path="/watch/:videoId" element={<VideoPlayer />} />
         import MovieDetails from './pages/MovieDetails';
         <Route path="/movie/:id" element={<MovieDetails />} />
+        <Route path="/favorites" element={<Favorites />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </Router>
   );

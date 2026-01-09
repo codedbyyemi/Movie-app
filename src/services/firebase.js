@@ -1,9 +1,7 @@
-// src/services/firebase.js - CORRECTED
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
-// Use the hardcoded config from your App section
 const firebaseConfig = {
   apiKey: "AIzaSyAELTNV05ONxfq8goigQ8t3ujsSeJ2zciE",
   authDomain: "cinescope-c7df7.firebaseapp.com",
@@ -16,7 +14,6 @@ const firebaseConfig = {
 
 console.log("Firebase Initializing with project:", firebaseConfig.projectId);
 
-// Initialize variables first
 let auth, db, googleProvider;
 
 try {
@@ -28,13 +25,11 @@ try {
   console.log("Firebase initialized successfully!");
 } catch (error) {
   console.error("Firebase initialization error:", error);
-  // Fallback to mock if Firebase fails
   auth = createMockAuth();
   db = createMockFirestore();
   googleProvider = {};
 }
 
-// Export at the end (outside try-catch)
 export { auth, db, googleProvider };
 
 function createMockAuth() {
@@ -55,9 +50,8 @@ function createMockAuth() {
       return Promise.resolve();
     },
     onAuthStateChanged: (callback) => {
-      // Mock auth state change
       callback(null);
-      return () => {}; // unsubscribe function
+      return () => {};
     }
   };
 }
