@@ -1,9 +1,10 @@
-// src/context/AuthContext.jsx - NEW FILE
+// src/context/AuthContext.jsx - FIXED
 import { createContext, useState, useEffect, useContext } from "react";
 
 const AuthContext = createContext();
 
-export const useAuth = () => {
+// Use a different name for the hook export if needed
+const useAuthContext = () => {
   const context = useContext(AuthContext);
   if (!context) {
     throw new Error("useAuth must be used within an AuthProvider");
@@ -163,3 +164,6 @@ export const AuthProvider = ({ children }) => {
     </AuthContext.Provider>
   );
 };
+
+// Export the hook with a different name
+export { useAuthContext as useAuth };
