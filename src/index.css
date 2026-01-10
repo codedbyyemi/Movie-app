@@ -170,3 +170,12 @@
 .animate-slide-down {
   animation: slideDown 0.3s ease-out;
 }
+/* Add dark mode transitions */
+* {
+  @apply transition-colors duration-200;
+}
+
+/* Ensure html element has dark class when needed */
+.dark {
+  color-scheme: dark;
+}

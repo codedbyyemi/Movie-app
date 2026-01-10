@@ -1,4 +1,4 @@
-// src/pages/Watchlist.jsx - IMPROVED VERSION
+// src/pages/Watchlist.jsx - FIXED VERSION
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { 
@@ -323,7 +323,7 @@ export default function Watchlist() {
             </div>
           </>
         ) : (
-          // EMPTY WATCHLIST STATE
+          // EMPTY WATCHLIST STATE - FIXED: Changed "/" to "/home"
           <div className="text-center py-12 md:py-20 px-4">
             <div className="inline-block p-6 md:p-8 bg-gray-900/50 rounded-2xl border border-gray-800 max-w-md">
               <FaSadTear className="text-6xl md:text-8xl text-gray-600 mx-auto mb-4 md:mb-6" />
@@ -333,7 +333,7 @@ export default function Watchlist() {
               </p>
               <div className="flex flex-col sm:flex-row gap-3 md:gap-4 justify-center">
                 <Link
-                  to="/"
+                  to="/home"  // FIXED: Changed from "/" to "/home"
                   className="bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 md:px-8 md:py-3 
                            rounded-xl font-semibold transition-colors text-sm md:text-base"
                 >

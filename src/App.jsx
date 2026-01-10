@@ -1,6 +1,7 @@
-// src/App.jsx - FIXED VERSION
+// src/App.jsx - CORRECTED VERSION
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from "./context/AuthContext";
+import DarkModeWrapper from "./components/DarkModeWrapper";
 
 import './index.css';
 
@@ -13,7 +14,7 @@ import MovieDetails from './pages/MovieDetails';
 import Favorites from "./pages/Favorites";
 import NotFound from "./pages/NotFound";
 import SignIn from "./pages/SignIn";
-import Navbar from "./components/Navbar"; // Use your proper Navbar component
+import Navbar from "./components/Navbar";
 import Profile from "./pages/Profile";
 
 // Main App component
@@ -21,28 +22,71 @@ export default function App() {
   return (
     <AuthProvider>
       <Router>
-        <Routes>
-          {/* Routes without Navbar (full screen pages) */}
-          <Route path="/signin" element={<SignIn />} />
-          
-          {/* Routes with Navbar */}
-          <Route path="/*" element={
-            <>
-              <Navbar />
-              <Routes>
-                <Route path="/" element={<Home />} />
-                <Route path="/search" element={<Search />} />
-                <Route path="/watchlist" element={<Watchlist />} />
-                <Route path="/watch/:videoId" element={<VideoPlayer />} />
-                <Route path="/movie/:id" element={<MovieDetails />} />
-                <Route path="/favorites" element={<Favorites />} />
-                <Route path="*" element={<NotFound />} />
-                <Route path="/profile" element={<Profile />} />
-
-              </Routes>
-            </>
-          } />
-        </Routes>
+        <DarkModeWrapper> {/* Wrap ALL routes with DarkModeWrapper */}
+          <Routes>
+            {/* Sign-in pages (without navbar) */}
+            <Route path="/" element={<SignIn />} />
+            <Route path="/signin" element={<SignIn />} />
+            
+            {/* All app pages with navbar */}
+            <Route path="/home" element={
+              <>
+                <Navbar />
+                <Home />
+              </>
+            } />
+            
+            <Route path="/search" element={
+              <>
+                <Navbar />
+                <Search />
+              </>
+            } />
+            
+            <Route path="/watch/:videoId" element={
+              <>
+                <Navbar />
+                <VideoPlayer />
+              </>
+            } />
+            
+            <Route path="/movie/:id" element={
+              <>
+                <Navbar />
+                <MovieDetails />
+              </>
+            } />
+            
+            <Route path="/profile" element={
+              <>
+                <Navbar />
+                <Profile />
+              </>
+            } />
+            
+            <Route path="/watchlist" element={
+              <>
+                <Navbar />
+                <Watchlist />
+              </>
+            } />
+            
+            <Route path="/favorites" element={
+              <>
+                <Navbar />
+                <Favorites />
+              </>
+            } />
+            
+            {/* 404 page */}
+            <Route path="*" element={
+              <>
+                <Navbar />
+                <NotFound />
+              </>
+            } />
+          </Routes>
+        </DarkModeWrapper>
       </Router>
     </AuthProvider>
   );

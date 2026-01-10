@@ -1,6 +1,6 @@
-// src/components/Navbar.jsx - NO SEARCH BAR VERSION
+// src/components/Navbar.jsx - COMPLETE FIXED VERSION WITH DEBUG
 import { NavLink, useNavigate } from "react-router-dom";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { 
   FaUser, 
   FaUpload, 
@@ -19,44 +19,54 @@ import { useAuth } from "../context/AuthContext";
 export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(() => {
+    // Check localStorage first
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme) {
+      return savedTheme === 'dark';
+    }
+    // Check system preference
+    return window.matchMedia('(prefers-color-scheme: dark)').matches;
+  });
+  
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 
-  // Initialize theme on load
+  // Debug dark mode
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    
-    if (savedTheme === 'dark' || (!savedTheme && systemPrefersDark)) {
-      setDarkMode(true);
-      document.documentElement.classList.add('dark');
-    } else {
-      setDarkMode(false);
-      document.documentElement.classList.remove('dark');
-    }
-  }, []);
+    console.log("🔍 Dark Mode Debug:");
+    console.log("Dark mode state:", darkMode);
+    console.log("HTML has 'dark' class:", document.documentElement.classList.contains('dark'));
+    console.log("LocalStorage theme:", localStorage.getItem('theme'));
+  }, [darkMode]);
 
-  const toggleDarkMode = () => {
-    const newDarkMode = !darkMode;
-    setDarkMode(newDarkMode);
-    
-    if (newDarkMode) {
+  // Apply dark mode on initial load and when it changes
+  useEffect(() => {
+    if (darkMode) {
       document.documentElement.classList.add('dark');
       localStorage.setItem('theme', 'dark');
+      console.log("🌙 Dark mode enabled");
     } else {
       document.documentElement.classList.remove('dark');
       localStorage.setItem('theme', 'light');
+      console.log("☀️ Light mode enabled");
     }
+  }, [darkMode]);
+
+  const toggleDarkMode = () => {
+    console.log("🔄 Toggling dark mode...");
+    console.log("Current:", darkMode, "Switching to:", !darkMode);
+    
+    const newDarkMode = !darkMode;
+    setDarkMode(newDarkMode);
   };
 
   const handleLogout = () => {
     logout();
     setIsUserMenuOpen(false);
     setIsMobileMenuOpen(false);
-    navigate("/");
+    navigate("/signin");
     
-    // Show toast
     showToast("Signed out successfully", "success");
   };
 
@@ -101,7 +111,7 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className="sticky top-0 z-50 bg-gray-900/95 backdrop-blur-md border-b border-gray-800 dark:bg-gray-900">
+      <nav className="sticky top-0 z-50 bg-white dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Main Navbar */}
           <div className="flex items-center justify-between h-16">
@@ -111,14 +121,14 @@ export default function Navbar() {
               {/* Mobile Menu Button */}
               <button
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="lg:hidden p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 mr-3"
+                className="lg:hidden p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 mr-3 transition-colors"
               >
                 {isMobileMenuOpen ? <FaTimes size={24} /> : <FaBars size={24} />}
               </button>
 
               {/* Logo */}
               <NavLink 
-                to="/" 
+                to="/home" 
                 className="flex items-center gap-3"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
@@ -134,9 +144,9 @@ export default function Navbar() {
             {/* Center: Desktop Navigation Links */}
             <div className="hidden lg:flex items-center gap-8">
               <NavLink 
-                to="/" 
+                to="/home" 
                 className={({ isActive }) => 
-                  `flex items-center gap-2 transition-colors ${isActive ? 'text-red-400' : 'text-gray-300 hover:text-white'}`
+                  `flex items-center gap-2 transition-colors ${isActive ? 'text-red-500 dark:text-red-400' : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'}`
                 }
               >
                 <FaHome className="text-lg" /> Home
@@ -144,7 +154,7 @@ export default function Navbar() {
               <NavLink 
                 to="/search" 
                 className={({ isActive }) => 
-                  `flex items-center gap-2 transition-colors ${isActive ? 'text-red-400' : 'text-gray-300 hover:text-white'}`
+                  `flex items-center gap-2 transition-colors ${isActive ? 'text-red-500 dark:text-red-400' : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'}`
                 }
               >
                 <FaFilm className="text-lg" /> Movies
@@ -152,7 +162,7 @@ export default function Navbar() {
               <NavLink 
                 to="/watchlist" 
                 className={({ isActive }) => 
-                  `flex items-center gap-2 transition-colors ${isActive ? 'text-red-400' : 'text-gray-300 hover:text-white'}`
+                  `flex items-center gap-2 transition-colors ${isActive ? 'text-red-500 dark:text-red-400' : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'}`
                 }
               >
                 <FaHeart className="text-lg" /> Watchlist
@@ -161,7 +171,7 @@ export default function Navbar() {
                 <NavLink 
                   to="/admin" 
                   className={({ isActive }) => 
-                    `flex items-center gap-2 transition-colors ${isActive ? 'text-red-400' : 'text-gray-300 hover:text-white'}`
+                    `flex items-center gap-2 transition-colors ${isActive ? 'text-red-500 dark:text-red-400' : 'text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'}`
                   }
                 >
                   <FaUpload className="text-lg" /> Upload
@@ -171,13 +181,18 @@ export default function Navbar() {
 
             {/* Right: Dark Mode Toggle & User Menu */}
             <div className="flex items-center gap-4">
-              {/* Dark Mode Toggle */}
+              {/* Dark Mode Toggle with Debug */}
               <button
                 onClick={toggleDarkMode}
-                className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 hidden sm:block"
+                className="p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 hidden sm:block transition-colors duration-300"
                 title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
               >
-                {darkMode ? <FaSun size={18} /> : <FaMoon size={18} />}
+                {darkMode ? (
+                  <FaSun size={20} className="text-yellow-500 dark:text-yellow-400 animate-pulse" />
+                ) : (
+                  <FaMoon size={20} className="animate-pulse" />
+                )}
               </button>
 
               {/* User Menu */}
@@ -186,52 +201,49 @@ export default function Navbar() {
                   <>
                     <button
                       onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
-                      className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-800 transition-colors"
+                      className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                     >
                       <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-500 to-purple-500 flex items-center justify-center">
                         <FaUser className="text-white text-sm" />
                       </div>
-                      <span className="hidden md:inline text-sm font-medium max-w-[120px] truncate">
+                      <span className="hidden md:inline text-sm font-medium max-w-[120px] truncate text-gray-700 dark:text-gray-300">
                         {user.name || user.email?.split('@')[0] || 'User'}
                       </span>
-                      <FaCaretDown className={`text-gray-400 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} />
+                      <FaCaretDown className={`text-gray-500 dark:text-gray-400 transition-transform ${isUserMenuOpen ? 'rotate-180' : ''}`} />
                     </button>
 
                     {/* User Dropdown Menu */}
                     {isUserMenuOpen && (
-                      <div className="absolute right-0 mt-2 w-56 bg-gray-900 border border-gray-800 rounded-xl shadow-2xl py-2 z-50">
+                      <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-2xl py-2 z-50">
                         {/* User Info */}
-                        <div className="px-4 py-3 border-b border-gray-800">
-                          <p className="font-semibold text-sm">{user.name || "User"}</p>
-                          <p className="text-xs text-gray-400 truncate">{user.email || "No email"}</p>
+                        <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800">
+                          <p className="font-semibold text-sm text-gray-900 dark:text-white">{user.name || "User"}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email || "No email"}</p>
                         </div>
                         
-                        {/* Menu Items - Fixed profile link */}
                         <NavLink
                           to="/profile"
-                          className="flex items-center gap-3 px-4 py-3 hover:bg-gray-800 transition-colors text-sm"
+                          className="flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-sm text-gray-700 dark:text-gray-300"
                           onClick={() => setIsUserMenuOpen(false)}
                         >
-                          <FaUser className="text-gray-400" />
+                          <FaUser className="text-gray-500 dark:text-gray-400" />
                           My Profile
                         </NavLink>
                         
                         <NavLink
                           to="/watchlist"
-                          className="flex items-center gap-3 px-4 py-3 hover:bg-gray-800 transition-colors text-sm"
+                          className="flex items-center gap-3 px-4 py-3 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-sm text-gray-700 dark:text-gray-300"
                           onClick={() => setIsUserMenuOpen(false)}
                         >
-                          <FaHeart className="text-red-400" />
+                          <FaHeart className="text-red-500 dark:text-red-400" />
                           My Watchlist
                         </NavLink>
                         
-                        {/* Divider */}
-                        <div className="border-t border-gray-800 my-2"></div>
+                        <div className="border-t border-gray-200 dark:border-gray-800 my-2"></div>
                         
-                        {/* Logout Button */}
                         <button
                           onClick={handleLogout}
-                          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-red-600/20 text-red-400 transition-colors text-sm"
+                          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-red-50 dark:hover:bg-red-600/20 text-red-600 dark:text-red-400 transition-colors text-sm"
                         >
                           <FaSignOutAlt />
                           Sign Out
@@ -265,14 +277,14 @@ export default function Navbar() {
             />
             
             {/* Mobile Menu Panel */}
-            <div className="fixed left-0 top-16 w-full bg-gray-900 border-t border-gray-800 shadow-2xl z-50">
+            <div className="fixed left-0 top-16 w-full bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 shadow-2xl z-50">
               <div className="max-w-7xl mx-auto px-4 py-4">
                 {/* Mobile Navigation Links */}
                 <div className="space-y-2">
                   <NavLink
-                    to="/"
+                    to="/home"
                     className={({ isActive }) => 
-                      `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-gray-800 hover:text-white'}`
+                      `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive ? 'bg-red-50 dark:bg-red-600/20 text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}`
                     }
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
@@ -282,7 +294,7 @@ export default function Navbar() {
                   <NavLink
                     to="/search"
                     className={({ isActive }) => 
-                      `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-gray-800 hover:text-white'}`
+                      `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive ? 'bg-red-50 dark:bg-red-600/20 text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}`
                     }
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
@@ -292,7 +304,7 @@ export default function Navbar() {
                   <NavLink
                     to="/watchlist"
                     className={({ isActive }) => 
-                      `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-gray-800 hover:text-white'}`
+                      `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive ? 'bg-red-50 dark:bg-red-600/20 text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}`
                     }
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
@@ -303,7 +315,7 @@ export default function Navbar() {
                     <NavLink
                       to="/admin"
                       className={({ isActive }) => 
-                        `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive ? 'bg-red-600/20 text-red-400' : 'text-gray-300 hover:bg-gray-800 hover:text-white'}`
+                        `flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${isActive ? 'bg-red-50 dark:bg-red-600/20 text-red-600 dark:text-red-400' : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}`
                       }
                       onClick={() => setIsMobileMenuOpen(false)}
                     >
@@ -314,21 +326,21 @@ export default function Navbar() {
                 
                 {/* User Info in Mobile Menu */}
                 {user && !user.isGuest ? (
-                  <div className="mt-6 pt-6 border-t border-gray-800">
+                  <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800">
                     <div className="flex items-center gap-3 px-4 py-3">
                       <div className="w-10 h-10 rounded-full bg-gradient-to-br from-red-500 to-purple-500 flex items-center justify-center">
                         <FaUser className="text-white" />
                       </div>
                       <div>
-                        <p className="font-semibold">{user.name || "User"}</p>
-                        <p className="text-sm text-gray-400">{user.email || ""}</p>
+                        <p className="font-semibold text-gray-900 dark:text-white">{user.name || "User"}</p>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">{user.email || ""}</p>
                       </div>
                     </div>
                     
                     <div className="space-y-2 mt-4">
                       <NavLink
                         to="/profile"
-                        className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-300 hover:bg-gray-800 hover:text-white"
+                        className="flex items-center gap-3 px-4 py-3 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                         onClick={() => setIsMobileMenuOpen(false)}
                       >
                         <FaUser /> My Profile
@@ -336,7 +348,7 @@ export default function Navbar() {
                       
                       <button
                         onClick={handleLogout}
-                        className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-red-400 hover:bg-red-600/20"
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-600/20"
                       >
                         <FaSignOutAlt />
                         Sign Out
@@ -344,7 +356,7 @@ export default function Navbar() {
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-6 pt-6 border-t border-gray-800">
+                  <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800">
                     <button
                       onClick={() => {
                         navigate('/signin');
@@ -358,20 +370,24 @@ export default function Navbar() {
                       Sign In / Sign Up
                     </button>
                     
-                    <p className="text-center text-gray-400 text-sm mt-3">
+                    <p className="text-center text-gray-500 dark:text-gray-400 text-sm mt-3">
                       Sign in to save your watchlist
                     </p>
                   </div>
                 )}
                 
                 {/* Dark Mode Toggle in Mobile Menu */}
-                <div className="mt-6 pt-6 border-t border-gray-800 flex justify-center">
+                <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800">
                   <button
                     onClick={toggleDarkMode}
-                    className="flex items-center gap-3 text-gray-300 hover:text-white p-3"
+                    className="w-full flex items-center justify-center gap-3 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white p-3 transition-colors"
                   >
-                    {darkMode ? <FaSun /> : <FaMoon />}
-                    <span>{darkMode ? "Light Mode" : "Dark Mode"}</span>
+                    {darkMode ? (
+                      <FaSun className="text-yellow-500 dark:text-yellow-400" />
+                    ) : (
+                      <FaMoon />
+                    )}
+                    <span>{darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}</span>
                   </button>
                 </div>
               </div>
