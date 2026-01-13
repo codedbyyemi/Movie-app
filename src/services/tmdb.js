@@ -383,4 +383,4 @@ const getFallbackData = (endpoint) => {
     return { genres: [] };
   }
   return {};
-};
+};     
