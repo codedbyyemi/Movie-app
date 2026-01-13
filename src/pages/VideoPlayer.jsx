@@ -1,4 +1,4 @@
-// src/pages/VideoPlayer.jsx - COMPLETE FIXED VERSION
+// src/pages/VideoPlayer.jsx - COMPLETE ENHANCED VERSION
 import { useState, useRef, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { 
@@ -7,57 +7,39 @@ import {
   FaVolumeUp, 
   FaVolumeMute, 
   FaExpand,
+  FaCompress,
   FaStepBackward,
   FaStepForward,
   FaArrowLeft,
-  FaFilm
+  FaFilm,
+  FaClosedCaptioning,
+  FaDownload,
+  FaCog,
+  FaUndo,
+  FaRedo,
+  FaForward,
+  FaBackward
 } from "react-icons/fa";
-import { getMovieDetails, getMovieVideos } from "../services/tmdb";
+import { getMovieDetails, getMovieStream } from "../services/tmdb";
 
-// Different sample videos for different movies
-const SAMPLE_MOVIE_VIDEOS = {
-  // Action movies
-  28: [
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4"
-  ],
-  // Comedy movies
-  35: [
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4"
-  ],
-  // Drama movies
-  18: [
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
-  ],
-  // Sci-Fi movies
-  878: [
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
-  ],
-  // Horror movies
-  27: [
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4"
-  ],
-  // Animation movies
-  16: [
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
-  ],
-  // Default/Other
-  default: [
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/SubaruOutbackOnStreetAndDirt.mp4",
-    "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4"
-  ]
-};
+// Define qualities for the movie
+const QUALITY_OPTIONS = [
+  { label: "Auto", value: "auto" },
+  { label: "1080p HD", value: "1080" },
+  { label: "720p HD", value: "720" },
+  { label: "480p SD", value: "480" },
+  { label: "360p", value: "360" }
+];
+
+// Playback speed options
+const PLAYBACK_RATES = [
+  { label: "0.5x", value: 0.5 },
+  { label: "0.75x", value: 0.75 },
+  { label: "Normal", value: 1.0 },
+  { label: "1.25x", value: 1.25 },
+  { label: "1.5x", value: 1.5 },
+  { label: "2x", value: 2.0 }
+];
 
 export default function VideoPlayer() {
   const { videoId } = useParams();
@@ -70,62 +52,110 @@ export default function VideoPlayer() {
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [movie, setMovie] = useState(null);
-  const [videoUrl, setVideoUrl] = useState("");
   const [loading, setLoading] = useState(true);
-  const [videoSource, setVideoSource] = useState("sample"); // "trailer" or "sample"
-  const [movieGenre, setMovieGenre] = useState("default");
+  const [movieData, setMovieData] = useState(null);
+  const [showControls, setShowControls] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [selectedQuality, setSelectedQuality] = useState("auto");
+  const [selectedSubtitle, setSelectedSubtitle] = useState(null);
+  const [playbackRate, setPlaybackRate] = useState(1.0);
+  const [buffering, setBuffering] = useState(false);
+  const [error, setError] = useState(null);
+  const [touchStart, setTouchStart] = useState(null);
+  const [showSkipAnimation, setShowSkipAnimation] = useState(false);
+  const [skipDirection, setSkipDirection] = useState(null);
+  const [videoLoaded, setVideoLoaded] = useState(false);
+  
+  // Hide controls after 3 seconds of inactivity
+  useEffect(() => {
+    let timeoutId;
+    if (playing && showControls && !showSettings) {
+      timeoutId = setTimeout(() => {
+        setShowControls(false);
+      }, 3000);
+    }
+    return () => clearTimeout(timeoutId);
+  }, [playing, showControls, showSettings]);
 
+  // Handle fullscreen change
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+    
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyPress = (e) => {
+      if (!videoRef.current) return;
+      
+      switch(e.key.toLowerCase()) {
+        case ' ':
+        case 'k':
+          e.preventDefault();
+          handlePlayPause();
+          break;
+        case 'f':
+          e.preventDefault();
+          toggleFullscreen();
+          break;
+        case 'm':
+          e.preventDefault();
+          toggleMute();
+          break;
+        case 'arrowleft':
+          e.preventDefault();
+          skipBackward();
+          break;
+        case 'arrowright':
+          e.preventDefault();
+          skipForward();
+          break;
+        case 'escape':
+          if (showSettings) {
+            setShowSettings(false);
+          } else if (isFullscreen) {
+            toggleFullscreen();
+          }
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyPress);
+    return () => window.removeEventListener('keydown', handleKeyPress);
+  }, [playing, muted, isFullscreen, showSettings]);
+
+  // Load movie data
   useEffect(() => {
     const fetchMovieData = async () => {
       try {
         setLoading(true);
-        console.log("Fetching movie data for ID:", videoId);
+        setError(null);
         
         // Get movie details
         const movieDetails = await getMovieDetails(videoId);
         setMovie(movieDetails);
-        console.log("Movie loaded:", movieDetails?.title);
         
-        // Determine movie genre for video selection
-        if (movieDetails?.genres && movieDetails.genres.length > 0) {
-          const primaryGenre = movieDetails.genres[0].id;
-          setMovieGenre(primaryGenre.toString());
-          console.log("Movie genre ID:", primaryGenre);
-        }
+        // Get movie stream using the new TMDB function
+        const streamData = await getMovieStream(videoId, movieDetails);
+        setMovieData(streamData);
         
-        // Try to get YouTube trailer first
-        const videos = await getMovieVideos(videoId);
-        const youtubeTrailer = videos.find(v => 
-          v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser")
-        );
-        
-        if (youtubeTrailer) {
-          // Use YouTube trailer
-          const trailerUrl = `https://www.youtube.com/embed/${youtubeTrailer.key}?autoplay=1&controls=0&rel=0&modestbranding=1`;
-          setVideoUrl(trailerUrl);
-          setVideoSource("trailer");
-          console.log("Using YouTube trailer:", youtubeTrailer.name);
-        } else {
-          // Use sample video based on movie genre
-          const genreKey = movieGenre in SAMPLE_MOVIE_VIDEOS ? movieGenre : "default";
-          const genreVideos = SAMPLE_MOVIE_VIDEOS[genreKey];
-          
-          // Use movie ID to pick consistent video from this genre
-          const videoIndex = parseInt(videoId) % genreVideos.length;
-          const sampleVideo = genreVideos[videoIndex];
-          
-          setVideoUrl(sampleVideo);
-          setVideoSource("sample");
-          console.log("Using sample video for genre", genreKey, ":", sampleVideo);
+        // Auto-select first subtitle if available
+        if (streamData.subtitles && streamData.subtitles.length > 0) {
+          setSelectedSubtitle(streamData.subtitles[0]);
         }
         
       } catch (error) {
         console.error("Error fetching movie data:", error);
-        // Fallback to default sample video
-        const defaultVideos = SAMPLE_MOVIE_VIDEOS.default;
-        const videoIndex = parseInt(videoId || "1") % defaultVideos.length;
-        setVideoUrl(defaultVideos[videoIndex]);
-        setVideoSource("sample");
+        setError("Failed to load movie. Please try again.");
+        
+        // Fallback to default stream
+        const fallbackStream = await getMovieStream(videoId);
+        setMovieData(fallbackStream);
       } finally {
         setLoading(false);
       }
@@ -134,7 +164,7 @@ export default function VideoPlayer() {
     if (videoId) {
       fetchMovieData();
     }
-  }, [videoId, movieGenre]);
+  }, [videoId]);
 
   const handlePlayPause = () => {
     if (videoRef.current) {
@@ -145,6 +175,7 @@ export default function VideoPlayer() {
         videoRef.current.play();
         setPlaying(true);
       }
+      setShowControls(true);
     }
   };
 
@@ -155,75 +186,177 @@ export default function VideoPlayer() {
       videoRef.current.volume = vol;
       setMuted(vol === 0);
     }
+    setShowControls(true);
   };
 
   const toggleMute = () => {
     if (videoRef.current) {
-      videoRef.current.muted = !muted;
-      setMuted(!muted);
+      const newMuted = !muted;
+      videoRef.current.muted = newMuted;
+      setMuted(newMuted);
+      if (!newMuted && volume === 0) {
+        setVolume(0.5);
+        videoRef.current.volume = 0.5;
+      }
+      setShowControls(true);
     }
   };
 
   const toggleFullscreen = () => {
-    const elem = videoRef.current?.parentElement || document.documentElement;
+    const videoContainer = document.querySelector('.video-container');
     if (!document.fullscreenElement) {
-      if (elem.requestFullscreen) {
-        elem.requestFullscreen();
-      } else if (elem.webkitRequestFullscreen) {
-        elem.webkitRequestFullscreen();
+      if (videoContainer.requestFullscreen) {
+        videoContainer.requestFullscreen();
+      } else if (videoContainer.webkitRequestFullscreen) {
+        videoContainer.webkitRequestFullscreen();
       }
+      setIsFullscreen(true);
     } else {
       if (document.exitFullscreen) {
         document.exitFullscreen();
       } else if (document.webkitExitFullscreen) {
         document.webkitExitFullscreen();
       }
+      setIsFullscreen(false);
     }
+    setShowControls(true);
   };
 
   const skipBackward = () => {
     if (videoRef.current) {
       videoRef.current.currentTime = Math.max(0, videoRef.current.currentTime - 10);
+      setSkipDirection('backward');
+      setShowSkipAnimation(true);
+      setTimeout(() => setShowSkipAnimation(false), 500);
+      setShowControls(true);
     }
   };
 
   const skipForward = () => {
     if (videoRef.current) {
       videoRef.current.currentTime = Math.min(duration, videoRef.current.currentTime + 10);
+      setSkipDirection('forward');
+      setShowSkipAnimation(true);
+      setTimeout(() => setShowSkipAnimation(false), 500);
+      setShowControls(true);
     }
   };
 
   const formatTime = (seconds) => {
     if (isNaN(seconds)) return "0:00";
-    const mins = Math.floor(seconds / 60);
+    const hours = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
     const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+    
+    if (hours > 0) {
+      return `${hours}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    }
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const switchToSampleVideo = () => {
-    if (movie) {
-      const genreKey = movieGenre in SAMPLE_MOVIE_VIDEOS ? movieGenre : "default";
-      const genreVideos = SAMPLE_MOVIE_VIDEOS[genreKey];
-      const videoIndex = parseInt(videoId) % genreVideos.length;
-      const newVideoUrl = genreVideos[videoIndex];
-      
-      setVideoUrl(newVideoUrl);
-      setVideoSource("sample");
-      
-      if (videoRef.current) {
-        videoRef.current.src = newVideoUrl;
-        videoRef.current.load();
-        videoRef.current.play().catch(e => console.log("Play failed:", e));
+  const handleProgressClick = (e) => {
+    if (!videoRef.current || !duration) return;
+    
+    const progressBar = e.currentTarget;
+    const rect = progressBar.getBoundingClientRect();
+    const clickPosition = (e.clientX - rect.left) / progressBar.offsetWidth;
+    const newTime = Math.max(0, Math.min(duration, clickPosition * duration));
+    
+    videoRef.current.currentTime = newTime;
+    setCurrentTime(newTime);
+    setShowControls(true);
+  };
+
+  const changePlaybackRate = (rate) => {
+    if (videoRef.current) {
+      videoRef.current.playbackRate = rate;
+      setPlaybackRate(rate);
+      setShowSettings(false);
+    }
+  };
+
+  const changeQuality = (quality) => {
+    setSelectedQuality(quality);
+    setShowSettings(false);
+    // In a real app, you would change the video source here
+  };
+
+  const downloadMovie = () => {
+    if (movieData?.url) {
+      const link = document.createElement('a');
+      link.href = movieData.url;
+      link.download = `${movie?.title || 'movie'}.mp4`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+  };
+
+  const handleVideoError = (e) => {
+    console.error("Video error:", e);
+    setError("Failed to play video. Please try another movie.");
+    setPlaying(false);
+  };
+
+  const handleTouchStart = (e) => {
+    setTouchStart({
+      x: e.touches[0].clientX,
+      y: e.touches[0].clientY,
+      time: Date.now()
+    });
+    setShowControls(true);
+  };
+
+  const handleTouchEnd = (e) => {
+    if (!touchStart || !videoRef.current) return;
+    
+    const touchEnd = {
+      x: e.changedTouches[0].clientX,
+      y: e.changedTouches[0].clientY,
+      time: Date.now()
+    };
+    
+    const deltaX = touchEnd.x - touchStart.x;
+    const deltaTime = touchEnd.time - touchStart.time;
+    
+    // Double tap detection (for play/pause)
+    if (deltaTime < 300 && Math.abs(deltaX) < 10) {
+      handlePlayPause();
+    }
+    
+    // Swipe detection (for skipping)
+    if (deltaTime < 500 && Math.abs(deltaX) > 50) {
+      if (deltaX > 0) {
+        skipForward();
+      } else {
+        skipBackward();
       }
+    }
+    
+    setTouchStart(null);
+  };
+
+  const handleMouseWheel = (e) => {
+    e.preventDefault();
+    if (videoRef.current) {
+      const delta = e.deltaY > 0 ? -0.05 : 0.05;
+      const newVolume = Math.min(1, Math.max(0, videoRef.current.volume + delta));
+      videoRef.current.volume = newVolume;
+      setVolume(newVolume);
+      setMuted(false);
+      setShowControls(true);
     }
   };
 
   if (loading) {
     return (
       <div className="min-h-screen bg-black flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-red-600 mx-auto"></div>
-          <p className="text-white text-xl mt-4">Loading {movie?.title || "movie"}...</p>
+        <div className="text-center animate-fade-in">
+          <div className="animate-spin rounded-full h-20 w-20 border-t-4 border-b-4 border-green-500 mx-auto mb-6"></div>
+          <h2 className="text-white text-2xl font-bold mb-2 animate-pulse">
+            Loading Movie...
+          </h2>
+          <p className="text-gray-400">Preparing your viewing experience</p>
         </div>
       </div>
     );
@@ -231,207 +364,423 @@ export default function VideoPlayer() {
 
   return (
     <div className="min-h-screen bg-black">
-      {/* Back Button */}
-      <div className="absolute top-4 left-4 z-50">
+      {/* Skip Animation */}
+      {showSkipAnimation && (
+        <div className={`absolute inset-0 z-60 flex items-center justify-center pointer-events-none animate-fade-in-out`}>
+          <div className={`text-6xl ${skipDirection === 'forward' ? 'text-green-500' : 'text-yellow-500'}`}>
+            {skipDirection === 'forward' ? <FaForward /> : <FaBackward />}
+          </div>
+          <span className="text-white text-2xl font-bold ml-4">
+            {skipDirection === 'forward' ? '+10s' : '-10s'}
+          </span>
+        </div>
+      )}
+
+      {/* Top Bar - Responsive Design */}
+      <div className={`absolute top-0 left-0 right-0 z-50 flex items-center justify-between p-3 md:p-4 
+        bg-gradient-to-b from-black via-black/90 to-transparent transition-all duration-300
+        ${showControls ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'}`}>
         <button
-          onClick={() => {
-            if (videoRef.current) videoRef.current.pause();
-            navigate(-1);
-          }}
-          className="flex items-center gap-2 bg-black/70 text-white px-4 py-2 rounded-lg hover:bg-black/90 transition-colors"
+          onClick={() => navigate(`/movie/${videoId}`)}
+          className="flex items-center gap-2 bg-black/70 hover:bg-black/90 text-white px-3 md:px-4 py-2 
+                   rounded-lg transition-all duration-200 hover:scale-105 active:scale-95"
         >
-          <FaArrowLeft /> Back to Browse
+          <FaArrowLeft className="text-lg md:text-xl" />
+          <span className="hidden sm:inline">Back to Movie</span>
         </button>
+        
+        <h1 className="text-white text-base md:text-xl lg:text-2xl font-bold truncate max-w-[40%] md:max-w-[50%] 
+                      text-center animate-slide-in">
+          {movie?.title || "Movie Player"}
+        </h1>
+        
+        <div className="flex items-center gap-1 md:gap-2">
+          {movieData?.subtitles?.length > 0 && (
+            <button
+              onClick={() => setShowSettings(!showSettings)}
+              className="p-2 rounded-full hover:bg-white/20 transition-all duration-200 hover:scale-110"
+              title="Subtitle Settings"
+            >
+              <FaClosedCaptioning size={18} className="md:size-5" />
+            </button>
+          )}
+          <button
+            onClick={downloadMovie}
+            className="p-2 rounded-full hover:bg-white/20 transition-all duration-200 hover:scale-110"
+            title="Download"
+          >
+            <FaDownload size={18} className="md:size-5" />
+          </button>
+          <div className="hidden md:flex items-center gap-2 text-sm text-gray-300">
+            <span>HD</span>
+            <div className="w-1 h-1 bg-green-500 rounded-full"></div>
+            <span>{movieData?.quality || "HD"}</span>
+          </div>
+        </div>
       </div>
 
-      {/* Video Source Info */}
-      <div className="absolute top-4 right-4 z-50 flex items-center gap-4">
-        <div className="bg-black/70 text-white px-3 py-1 rounded-full text-sm">
-          {videoSource === "trailer" ? "🎬 Official Trailer" : "🎥 Sample Movie"}
+      {/* Video Container */}
+      <div 
+        className="video-container relative bg-black min-h-screen"
+        onMouseMove={() => setShowControls(true)}
+        onClick={handlePlayPause}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onWheel={handleMouseWheel}
+        onDoubleClick={toggleFullscreen}
+      >
+        {/* Error Display */}
+        {error && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/90 z-50 animate-fade-in">
+            <div className="text-6xl mb-4 text-red-500">⚠️</div>
+            <h3 className="text-2xl font-bold text-white mb-2">Playback Error</h3>
+            <p className="text-gray-300 text-center mb-6 max-w-md">{error}</p>
+            <button
+              onClick={() => {
+                if (videoRef.current) {
+                  videoRef.current.load();
+                  setError(null);
+                }
+              }}
+              className="bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg transition-all duration-200 hover:scale-105"
+            >
+              Retry Playback
+            </button>
+          </div>
+        )}
+
+        {/* Video Element */}
+        <video
+          ref={videoRef}
+          src={movieData?.url}
+          className={`w-full h-screen object-contain bg-black transition-opacity duration-500 ${
+            videoLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
+          onTimeUpdate={(e) => setCurrentTime(e.target.currentTime)}
+          onLoadedMetadata={(e) => {
+            setDuration(e.target.duration);
+            setPlaying(true);
+            setVideoLoaded(true);
+            setError(null);
+          }}
+          onWaiting={() => setBuffering(true)}
+          onPlaying={() => setBuffering(false)}
+          onEnded={() => {
+            setPlaying(false);
+            setShowControls(true);
+          }}
+          onError={handleVideoError}
+          onCanPlay={() => setVideoLoaded(true)}
+          autoPlay
+          playsInline
+        >
+          {selectedSubtitle && (
+            <track
+              kind="subtitles"
+              src={selectedSubtitle.src}
+              srcLang={selectedSubtitle.lang}
+              label={selectedSubtitle.label}
+              default
+            />
+          )}
+          Your browser does not support the video tag.
+        </video>
+
+        {/* Loading Overlay */}
+        {!videoLoaded && !error && (
+          <div className="absolute inset-0 bg-gradient-to-br from-gray-900 to-black flex items-center justify-center">
+            <div className="text-center">
+              <div className="relative">
+                <div className="absolute inset-0 animate-ping rounded-full bg-green-500/20"></div>
+                <div className="animate-spin rounded-full h-24 w-24 border-t-4 border-b-4 border-green-500 mx-auto mb-6"></div>
+              </div>
+              <h2 className="text-white text-2xl font-bold mb-2 animate-pulse">
+                {movie?.title || "Loading Movie"}
+              </h2>
+              <p className="text-gray-400">Streaming in {movieData?.quality || "HD"}...</p>
+            </div>
+          </div>
+        )}
+
+        {/* Buffering Indicator */}
+        {buffering && !error && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/70">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-green-500 mx-auto mb-4"></div>
+              <p className="text-white animate-pulse">Buffering...</p>
+              <p className="text-gray-400 text-sm mt-2">Your movie will play shortly</p>
+            </div>
+          </div>
+        )}
+
+        {/* Custom Controls */}
+        <div 
+          className={`absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black via-black/90 to-transparent 
+            p-3 md:p-4 transition-all duration-300 ${
+            showControls ? 'translate-y-0 opacity-100' : 'translate-y-full opacity-0'
+          }`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Progress Bar */}
+          <div className="mb-3 md:mb-4 px-1 md:px-2">
+            <div 
+              className="relative h-1.5 md:h-2 bg-gray-700/70 rounded-full cursor-pointer group"
+              onClick={handleProgressClick}
+            >
+              <div 
+                className="absolute top-0 left-0 h-full bg-gradient-to-r from-green-500 to-green-400 rounded-full transition-all duration-200"
+                style={{ width: `${(currentTime / duration) * 100}%` }}
+              />
+              <div 
+                className="absolute top-1/2 w-4 h-4 md:w-5 md:h-5 bg-white rounded-full transform -translate-y-1/2 
+                         opacity-0 group-hover:opacity-100 transition-opacity duration-200 shadow-lg"
+                style={{ left: `${(currentTime / duration) * 100}%` }}
+              />
+              <div className="absolute inset-0 rounded-full hover:bg-gray-600/20 transition-colors"></div>
+            </div>
+            <div className="flex justify-between text-white text-xs md:text-sm mt-2">
+              <span className="font-medium">{formatTime(currentTime)}</span>
+              <span className="text-gray-300">{formatTime(duration)}</span>
+            </div>
+          </div>
+
+          {/* Control Buttons */}
+          <div className="flex items-center justify-between px-1 md:px-2">
+            {/* Left Controls */}
+            <div className="flex items-center gap-2 md:gap-4">
+              <button
+                onClick={handlePlayPause}
+                className="text-white hover:text-green-400 transition-all duration-200 p-2 
+                         hover:scale-110 active:scale-95"
+              >
+                {playing ? (
+                  <FaPause size={20} className="md:size-6" />
+                ) : (
+                  <FaPlay size={20} className="md:size-6" />
+                )}
+              </button>
+
+              <button
+                onClick={skipBackward}
+                className="text-white hover:text-yellow-400 transition-all duration-200 p-2 
+                         hover:scale-110 active:scale-95 hidden sm:block"
+                title="Rewind 10s"
+              >
+                <FaStepBackward size={16} className="md:size-5" />
+              </button>
+
+              <button
+                onClick={skipForward}
+                className="text-white hover:text-green-400 transition-all duration-200 p-2 
+                         hover:scale-110 active:scale-95 hidden sm:block"
+                title="Forward 10s"
+              >
+                <FaStepForward size={16} className="md:size-5" />
+              </button>
+
+              {/* Volume Control */}
+              <div className="flex items-center gap-2 group">
+                <button
+                  onClick={toggleMute}
+                  className="text-white hover:text-green-400 transition-all duration-200 p-2 
+                           hover:scale-110 active:scale-95"
+                  title={muted ? "Unmute" : "Mute"}
+                >
+                  {muted || volume === 0 ? (
+                    <FaVolumeMute size={16} className="md:size-5" />
+                  ) : volume < 0.5 ? (
+                    <FaVolumeUp size={16} className="md:size-5" />
+                  ) : (
+                    <FaVolumeUp size={16} className="md:size-5" />
+                  )}
+                </button>
+                <div className="w-0 overflow-hidden group-hover:w-20 md:group-hover:w-24 transition-all duration-300">
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={volume}
+                    onChange={handleVolumeChange}
+                    className="w-full h-1 md:h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer 
+                             [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-3 
+                             [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:rounded-full 
+                             [&::-webkit-slider-thumb]:bg-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Right Controls */}
+            <div className="flex items-center gap-2 md:gap-4">
+              {/* Mobile Skip Buttons */}
+              <div className="flex sm:hidden gap-1">
+                <button
+                  onClick={skipBackward}
+                  className="text-white hover:text-yellow-400 transition-all duration-200 p-2 
+                           hover:scale-110 active:scale-95"
+                  title="Rewind 10s"
+                >
+                  <FaStepBackward size={14} />
+                </button>
+                <button
+                  onClick={skipForward}
+                  className="text-white hover:text-green-400 transition-all duration-200 p-2 
+                           hover:scale-110 active:scale-95"
+                  title="Forward 10s"
+                >
+                  <FaStepForward size={14} />
+                </button>
+              </div>
+
+              {/* Playback Rate */}
+              <div className="relative group">
+                <button 
+                  className="text-white text-xs md:text-sm px-2 md:px-3 py-1 bg-white/10 hover:bg-white/20 
+                           rounded transition-all duration-200 hover:scale-105"
+                >
+                  {playbackRate}x
+                </button>
+                <div className="absolute bottom-full right-0 mb-2 opacity-0 invisible group-hover:opacity-100 
+                              group-hover:visible transition-all duration-200 bg-gray-900/95 backdrop-blur-sm 
+                              rounded-lg shadow-xl p-2 min-w-[120px] z-50">
+                  {PLAYBACK_RATES.map(rate => (
+                    <button
+                      key={rate.value}
+                      onClick={() => changePlaybackRate(rate.value)}
+                      className={`block w-full text-left px-3 py-2 rounded transition-colors duration-150 
+                                hover:bg-gray-800 ${
+                        playbackRate === rate.value ? 'bg-green-600 text-white' : 'text-gray-300'
+                      }`}
+                    >
+                      {rate.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quality */}
+              <div className="relative group">
+                <button 
+                  className="text-white text-xs md:text-sm px-2 md:px-3 py-1 bg-white/10 hover:bg-white/20 
+                           rounded transition-all duration-200 hover:scale-105"
+                >
+                  {selectedQuality === "auto" ? "Auto" : selectedQuality}
+                </button>
+                <div className="absolute bottom-full right-0 mb-2 opacity-0 invisible group-hover:opacity-100 
+                              group-hover:visible transition-all duration-200 bg-gray-900/95 backdrop-blur-sm 
+                              rounded-lg shadow-xl p-2 min-w-[100px] z-50">
+                  {QUALITY_OPTIONS.map(quality => (
+                    <button
+                      key={quality.value}
+                      onClick={() => changeQuality(quality.value)}
+                      className={`block w-full text-left px-3 py-2 rounded transition-colors duration-150 
+                                hover:bg-gray-800 ${
+                        selectedQuality === quality.value ? 'bg-green-600 text-white' : 'text-gray-300'
+                      }`}
+                    >
+                      {quality.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Fullscreen */}
+              <button
+                onClick={toggleFullscreen}
+                className="text-white hover:text-green-400 transition-all duration-200 p-2 
+                         hover:scale-110 active:scale-95"
+                title={isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+              >
+                {isFullscreen ? (
+                  <FaCompress size={16} className="md:size-5" />
+                ) : (
+                  <FaExpand size={16} className="md:size-5" />
+                )}
+              </button>
+            </div>
+          </div>
         </div>
-        
-        {videoSource === "trailer" && (
+
+        {/* Settings Panel */}
+        {showSettings && (
+          <div className="absolute right-2 md:right-4 top-16 md:top-20 bg-gray-900/95 backdrop-blur-sm 
+                        rounded-lg shadow-2xl p-3 md:p-4 min-w-[180px] md:min-w-[200px] z-50 
+                        animate-fade-in-up">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-white font-semibold">Settings</h3>
+              <button
+                onClick={() => setShowSettings(false)}
+                className="text-gray-400 hover:text-white transition-colors"
+              >
+                ×
+              </button>
+            </div>
+            
+            {/* Subtitles */}
+            {movieData?.subtitles?.length > 0 && (
+              <div className="mb-3">
+                <h4 className="text-gray-300 text-sm mb-2 font-medium">Subtitles</h4>
+                <div className="space-y-1">
+                  <button
+                    onClick={() => {
+                      setSelectedSubtitle(null);
+                      setShowSettings(false);
+                    }}
+                    className={`w-full text-left px-3 py-2 rounded transition-colors duration-150 ${
+                      !selectedSubtitle 
+                        ? 'bg-green-600 text-white' 
+                        : 'text-gray-300 hover:bg-gray-800'
+                    }`}
+                  >
+                    Off
+                  </button>
+                  {movieData.subtitles.map((sub) => (
+                    <button
+                      key={sub.lang}
+                      onClick={() => {
+                        setSelectedSubtitle(sub);
+                        setShowSettings(false);
+                      }}
+                      className={`w-full text-left px-3 py-2 rounded transition-colors duration-150 ${
+                        selectedSubtitle?.lang === sub.lang 
+                          ? 'bg-green-600 text-white' 
+                          : 'text-gray-300 hover:bg-gray-800'
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            {/* Audio Track (Placeholder) */}
+            <div className="mb-3">
+              <h4 className="text-gray-300 text-sm mb-2 font-medium">Audio</h4>
+              <button className="w-full text-left px-3 py-2 rounded bg-green-600 text-white">
+                English (Original)
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Play/Pause Center Button */}
+        {!playing && showControls && (
           <button
-            onClick={switchToSampleVideo}
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded-full text-sm transition-colors"
+            onClick={handlePlayPause}
+            className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 
+                     bg-black/50 backdrop-blur-sm text-white p-4 md:p-6 rounded-full 
+                     transition-all duration-300 hover:scale-110 hover:bg-black/70 
+                     animate-pulse-slow z-40"
           >
-            <FaFilm /> Watch Full Sample
+            <FaPlay size={32} className="md:size-40" />
           </button>
         )}
       </div>
 
-      {/* Movie Title */}
-      <div className="absolute top-16 left-4 right-4 z-50">
-        <h1 className="text-white text-2xl md:text-3xl font-bold truncate">
-          {movie?.title || "Movie Player"}
-        </h1>
-        {movie?.genres && (
-          <div className="flex flex-wrap gap-2 mt-2">
-            {movie.genres.slice(0, 3).map(genre => (
-              <span key={genre.id} className="px-2 py-1 bg-red-600/80 text-white text-xs rounded">
-                {genre.name}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Video Player */}
-      <div className="max-w-7xl mx-auto pt-24">
-        <div className="relative">
-          {/* YouTube Embed */}
-          {videoSource === "trailer" && videoUrl.includes("youtube.com") ? (
-            <div className="relative w-full" style={{ paddingBottom: "56.25%" }}>
-              <iframe
-                src={videoUrl}
-                className="absolute top-0 left-0 w-full h-full rounded-lg"
-                title={`${movie?.title} Trailer`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                frameBorder="0"
-              />
-            </div>
-          ) : (
-            /* HTML5 Video Player */
-            <div className="relative">
-              <video
-                ref={videoRef}
-                src={videoUrl}
-                className="w-full h-auto max-h-[75vh] rounded-lg"
-                onTimeUpdate={(e) => setCurrentTime(e.target.currentTime)}
-                onLoadedMetadata={(e) => {
-                  setDuration(e.target.duration);
-                  console.log("Video duration:", e.target.duration, "seconds");
-                }}
-                onEnded={() => setPlaying(false)}
-                onClick={handlePlayPause}
-                autoPlay
-                controls={false}
-                playsInline
-                onError={(e) => {
-                  console.error("Video error:", e);
-                  // Fallback to different video
-                  const defaultVideos = SAMPLE_MOVIE_VIDEOS.default;
-                  const newIndex = (parseInt(videoId || "1") + 1) % defaultVideos.length;
-                  const fallbackUrl = defaultVideos[newIndex];
-                  
-                  if (videoRef.current) {
-                    videoRef.current.src = fallbackUrl;
-                    videoRef.current.load();
-                    setVideoUrl(fallbackUrl);
-                  }
-                }}
-              />
-              
-              {/* Custom Video Controls for HTML5 video */}
-              <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 to-transparent p-4 rounded-b-lg">
-                {/* Progress Bar */}
-                <div className="mb-3">
-                  <input
-                    type="range"
-                    min="0"
-                    max={duration || 0}
-                    value={currentTime}
-                    onChange={(e) => {
-                      const time = parseFloat(e.target.value);
-                      setCurrentTime(time);
-                      if (videoRef.current) {
-                        videoRef.current.currentTime = time;
-                      }
-                    }}
-                    className="w-full h-1.5 bg-gray-700 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-red-600"
-                  />
-                  <div className="flex justify-between text-white text-xs mt-1">
-                    <span>{formatTime(currentTime)}</span>
-                    <span>{formatTime(duration)}</span>
-                  </div>
-                </div>
-
-                {/* Control Buttons */}
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <button
-                      onClick={handlePlayPause}
-                      className="text-white hover:text-red-400 transition-colors"
-                    >
-                      {playing ? <FaPause size={20} /> : <FaPlay size={20} />}
-                    </button>
-
-                    <button
-                      onClick={skipBackward}
-                      className="text-white hover:text-red-400 transition-colors"
-                    >
-                      <FaStepBackward size={16} />
-                    </button>
-
-                    <button
-                      onClick={skipForward}
-                      className="text-white hover:text-red-400 transition-colors"
-                    >
-                      <FaStepForward size={16} />
-                    </button>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={toggleMute}
-                        className="text-white hover:text-red-400 transition-colors"
-                      >
-                        {muted || volume === 0 ? <FaVolumeMute size={16} /> : <FaVolumeUp size={16} />}
-                      </button>
-                      <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.01"
-                        value={volume}
-                        onChange={handleVolumeChange}
-                        className="w-20 h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={toggleFullscreen}
-                    className="text-white hover:text-red-400 transition-colors"
-                  >
-                    <FaExpand size={16} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Movie Info */}
-        {movie && (
-          <div className="mt-8 px-4 text-white">
-            <h2 className="text-2xl font-bold mb-2">{movie.title}</h2>
-            <p className="text-gray-300 mb-4">{movie.overview}</p>
-            
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="bg-gray-900/50 p-3 rounded-lg">
-                <p className="text-gray-400 text-sm">Release Date</p>
-                <p className="font-semibold">{movie.release_date}</p>
-              </div>
-              
-              <div className="bg-gray-900/50 p-3 rounded-lg">
-                <p className="text-gray-400 text-sm">Rating</p>
-                <p className="font-semibold">{movie.vote_average?.toFixed(1)}/10</p>
-              </div>
-              
-              <div className="bg-gray-900/50 p-3 rounded-lg">
-                <p className="text-gray-400 text-sm">Runtime</p>
-                <p className="font-semibold">{movie.runtime} minutes</p>
-              </div>
-              
-              <div className="bg-gray-900/50 p-3 rounded-lg">
-                <p className="text-gray-400 text-sm">Status</p>
-                <p className="font-semibold">{videoSource === "trailer" ? "Trailer" : "Full Sample"}</p>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      {/* Mobile Bottom Safe Area */}
+      <div className="h-8 bg-black md:hidden"></div>
     </div>
   );
 }

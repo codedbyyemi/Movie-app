@@ -1,3 +1,4 @@
+// src/services/firebase.js
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
@@ -14,10 +15,10 @@ const firebaseConfig = {
 
 console.log("Firebase Initializing with project:", firebaseConfig.projectId);
 
-let auth, db, googleProvider;
+let app, auth, db, googleProvider;
 
 try {
-  const app = initializeApp(firebaseConfig);
+  app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   db = getFirestore(app);
   googleProvider = new GoogleAuthProvider();
@@ -25,15 +26,8 @@ try {
   console.log("Firebase initialized successfully!");
 } catch (error) {
   console.error("Firebase initialization error:", error);
-  auth = createMockAuth();
-  db = createMockFirestore();
-  googleProvider = {};
-}
-
-export { auth, db, googleProvider };
-
-function createMockAuth() {
-  return {
+  // Provide mock implementations
+  auth = {
     currentUser: null,
     signInWithEmailAndPassword: async (email, password) => {
       console.log("Mock auth: Signing in", email);
@@ -54,19 +48,8 @@ function createMockAuth() {
       return () => {};
     }
   };
+  db = null;
+  googleProvider = new GoogleAuthProvider(); // Still create provider
 }
 
-function createMockFirestore() {
-  return {
-    collection: () => ({
-      doc: () => ({
-        set: () => Promise.resolve(),
-        get: () => Promise.resolve({ exists: false }),
-        update: () => Promise.resolve(),
-        delete: () => Promise.resolve()
-      }),
-      add: () => Promise.resolve({ id: 'mock-id' }),
-      get: () => Promise.resolve({ docs: [], empty: true })
-    })
-  };
-}
+export { auth, db, googleProvider };

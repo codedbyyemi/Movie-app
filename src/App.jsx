@@ -28,7 +28,10 @@ export default function App() {
             <Route path="/" element={<SignIn />} />
             <Route path="/signin" element={<SignIn />} />
             
-            {/* All app pages with navbar */}
+            {/* Video Player (NO NAVBAR - Fullscreen experience) */}
+            <Route path="/watch/:videoId" element={<VideoPlayer />} />
+            
+            {/* All other app pages with navbar */}
             <Route path="/home" element={
               <>
                 <Navbar />
@@ -40,13 +43,6 @@ export default function App() {
               <>
                 <Navbar />
                 <Search />
-              </>
-            } />
-            
-            <Route path="/watch/:videoId" element={
-              <>
-                <Navbar />
-                <VideoPlayer />
               </>
             } />
             

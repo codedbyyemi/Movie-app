@@ -1,6 +1,6 @@
-// src/components/Navbar.jsx - COMPLETE FIXED VERSION WITH DEBUG
+// src/components/Navbar.jsx - FIXED MOBILE MENU
 import { NavLink, useNavigate } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { 
   FaUser, 
   FaUpload, 
@@ -20,45 +20,54 @@ export default function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(() => {
-    // Check localStorage first
     const savedTheme = localStorage.getItem('theme');
     if (savedTheme) {
       return savedTheme === 'dark';
     }
-    // Check system preference
     return window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
   
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const mobileMenuButtonRef = useRef(null);
+  const mobileMenuRef = useRef(null);
 
-  // Debug dark mode
-  useEffect(() => {
-    console.log("🔍 Dark Mode Debug:");
-    console.log("Dark mode state:", darkMode);
-    console.log("HTML has 'dark' class:", document.documentElement.classList.contains('dark'));
-    console.log("LocalStorage theme:", localStorage.getItem('theme'));
-  }, [darkMode]);
-
-  // Apply dark mode on initial load and when it changes
+  // Apply dark mode
   useEffect(() => {
     if (darkMode) {
       document.documentElement.classList.add('dark');
       localStorage.setItem('theme', 'dark');
-      console.log("🌙 Dark mode enabled");
     } else {
       document.documentElement.classList.remove('dark');
       localStorage.setItem('theme', 'light');
-      console.log("☀️ Light mode enabled");
     }
   }, [darkMode]);
 
+  // Close menus when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      // Close user menu if clicking outside
+      if (isUserMenuOpen && !event.target.closest('.user-menu')) {
+        setIsUserMenuOpen(false);
+      }
+      
+      // Close mobile menu if clicking outside and not on the hamburger button
+      if (isMobileMenuOpen) {
+        const clickedOnMenuButton = mobileMenuButtonRef.current?.contains(event.target);
+        const clickedInsideMenu = mobileMenuRef.current?.contains(event.target);
+        
+        if (!clickedOnMenuButton && !clickedInsideMenu) {
+          setIsMobileMenuOpen(false);
+        }
+      }
+    };
+
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
+  }, [isUserMenuOpen, isMobileMenuOpen]);
+
   const toggleDarkMode = () => {
-    console.log("🔄 Toggling dark mode...");
-    console.log("Current:", darkMode, "Switching to:", !darkMode);
-    
-    const newDarkMode = !darkMode;
-    setDarkMode(newDarkMode);
+    setDarkMode(!darkMode);
   };
 
   const handleLogout = () => {
@@ -66,7 +75,6 @@ export default function Navbar() {
     setIsUserMenuOpen(false);
     setIsMobileMenuOpen(false);
     navigate("/signin");
-    
     showToast("Signed out successfully", "success");
   };
 
@@ -94,21 +102,6 @@ export default function Navbar() {
     }, 3000);
   };
 
-  // Close menus when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (!event.target.closest('.user-menu') && isUserMenuOpen) {
-        setIsUserMenuOpen(false);
-      }
-      if (!event.target.closest('.mobile-menu') && isMobileMenuOpen) {
-        setIsMobileMenuOpen(false);
-      }
-    };
-
-    document.addEventListener('click', handleClickOutside);
-    return () => document.removeEventListener('click', handleClickOutside);
-  }, [isUserMenuOpen, isMobileMenuOpen]);
-
   return (
     <>
       <nav className="sticky top-0 z-50 bg-white dark:bg-gray-900/95 backdrop-blur-md border-b border-gray-200 dark:border-gray-800">
@@ -118,10 +111,15 @@ export default function Navbar() {
             
             {/* Left: Logo & Mobile Menu Button */}
             <div className="flex items-center">
-              {/* Mobile Menu Button */}
+              {/* Mobile Menu Button - FIXED */}
               <button
-                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="lg:hidden p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 mr-3 transition-colors"
+                ref={mobileMenuButtonRef}
+                onClick={(e) => {
+                  e.stopPropagation(); // Prevent event bubbling
+                  setIsMobileMenuOpen(!isMobileMenuOpen);
+                }}
+                className="lg:hidden p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 mr-3 transition-colors relative z-60"
+                aria-label="Toggle mobile menu"
               >
                 {isMobileMenuOpen ? <FaTimes size={24} /> : <FaBars size={24} />}
               </button>
@@ -181,7 +179,7 @@ export default function Navbar() {
 
             {/* Right: Dark Mode Toggle & User Menu */}
             <div className="flex items-center gap-4">
-              {/* Dark Mode Toggle with Debug */}
+              {/* Dark Mode Toggle */}
               <button
                 onClick={toggleDarkMode}
                 className="p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 hidden sm:block transition-colors duration-300"
@@ -189,9 +187,9 @@ export default function Navbar() {
                 aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
               >
                 {darkMode ? (
-                  <FaSun size={20} className="text-yellow-500 dark:text-yellow-400 animate-pulse" />
+                  <FaSun size={20} className="text-yellow-500 dark:text-yellow-400" />
                 ) : (
-                  <FaMoon size={20} className="animate-pulse" />
+                  <FaMoon size={20} />
                 )}
               </button>
 
@@ -200,7 +198,10 @@ export default function Navbar() {
                 {user && !user.isGuest ? (
                   <>
                     <button
-                      onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsUserMenuOpen(!isUserMenuOpen);
+                      }}
                       className="flex items-center gap-2 p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
                     >
                       <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-500 to-purple-500 flex items-center justify-center">
@@ -267,17 +268,20 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* Mobile Menu Overlay */}
+        {/* Mobile Menu */}
         {isMobileMenuOpen && (
-          <div className="lg:hidden mobile-menu">
+          <>
             {/* Backdrop */}
             <div 
-              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
+              className="lg:hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
               onClick={() => setIsMobileMenuOpen(false)}
             />
             
             {/* Mobile Menu Panel */}
-            <div className="fixed left-0 top-16 w-full bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 shadow-2xl z-50">
+            <div 
+              ref={mobileMenuRef}
+              className="lg:hidden fixed left-0 top-16 w-full bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 shadow-2xl z-50 animate-slideDown"
+            >
               <div className="max-w-7xl mx-auto px-4 py-4">
                 {/* Mobile Navigation Links */}
                 <div className="space-y-2">
@@ -379,7 +383,10 @@ export default function Navbar() {
                 {/* Dark Mode Toggle in Mobile Menu */}
                 <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-800">
                   <button
-                    onClick={toggleDarkMode}
+                    onClick={() => {
+                      toggleDarkMode();
+                      setIsMobileMenuOpen(false);
+                    }}
                     className="w-full flex items-center justify-center gap-3 text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white p-3 transition-colors"
                   >
                     {darkMode ? (
@@ -392,9 +399,26 @@ export default function Navbar() {
                 </div>
               </div>
             </div>
-          </div>
+          </>
         )}
       </nav>
+      
+      {/* Add CSS animation for mobile menu */}
+      <style jsx>{`
+        @keyframes slideDown {
+          from {
+            transform: translateY(-20px);
+            opacity: 0;
+          }
+          to {
+            transform: translateY(0);
+            opacity: 1;
+          }
+        }
+        .animate-slideDown {
+          animation: slideDown 0.3s ease-out;
+        }
+      `}</style>
     </>
   );
 }

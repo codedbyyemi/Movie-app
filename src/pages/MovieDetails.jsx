@@ -1,4 +1,4 @@
-// src/pages/MovieDetails.jsx - NEW FILE
+// src/pages/MovieDetails.jsx - COMPLETE UPDATED VERSION WITH WATCH BUTTON
 import { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { 
@@ -13,7 +13,7 @@ import {
   FaStar, FaPlay, FaCalendar, FaClock, FaGlobe, 
   FaMoneyBill, FaTag, FaArrowLeft, FaPlus, FaCheck,
   FaHeart, FaRegHeart, FaShare, FaImdb, FaHome,
-  FaUserFriends, FaFilm
+  FaUserFriends, FaFilm, FaVideo
 } from "react-icons/fa";
 
 export default function MovieDetails() {
@@ -239,8 +239,18 @@ export default function MovieDetails() {
                   </div>
                 </div>
 
-                {/* Action Buttons */}
+                {/* Action Buttons - UPDATED WITH WATCH BUTTON */}
                 <div className="flex flex-wrap gap-3 mb-6">
+                  {/* WATCH NOW BUTTON - MAIN ACTION */}
+                  <button
+                    onClick={() => navigate(`/watch/${movie.id}`)}
+                    className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-6 py-3 rounded-lg 
+                             transition-colors font-semibold"
+                  >
+                    <FaVideo /> Watch Now
+                  </button>
+                  
+                  {/* TRAILER BUTTON */}
                   {trailer && (
                     <a
                       href={`https://www.youtube.com/watch?v=${trailer.key}`}
@@ -253,11 +263,12 @@ export default function MovieDetails() {
                     </a>
                   )}
                   
+                  {/* WATCHLIST BUTTON */}
                   <button
                     onClick={toggleWatchlist}
                     className={`flex items-center gap-2 px-6 py-3 rounded-lg font-semibold transition-colors ${
                       isInWatchlist
-                        ? 'bg-green-600 hover:bg-green-700 text-white'
+                        ? 'bg-blue-600 hover:bg-blue-700 text-white'
                         : 'bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm'
                     }`}
                   >
@@ -265,6 +276,7 @@ export default function MovieDetails() {
                     {isInWatchlist ? 'In Watchlist' : 'Add to Watchlist'}
                   </button>
                   
+                  {/* FAVORITE BUTTON */}
                   <button
                     onClick={toggleFavorite}
                     className={`p-3 rounded-lg transition-colors ${
@@ -277,6 +289,7 @@ export default function MovieDetails() {
                     {isFavorite ? <FaHeart /> : <FaRegHeart />}
                   </button>
                   
+                  {/* SHARE BUTTON */}
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(window.location.href);
