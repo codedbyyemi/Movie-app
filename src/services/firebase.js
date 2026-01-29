@@ -1,6 +1,12 @@
 // src/services/firebase.js
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import { 
+  getAuth, 
+  GoogleAuthProvider,
+  GithubAuthProvider,
+  FacebookAuthProvider,
+  TwitterAuthProvider 
+} from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
@@ -15,15 +21,28 @@ const firebaseConfig = {
 
 console.log("Firebase Initializing with project:", firebaseConfig.projectId);
 
-let app, auth, db, googleProvider;
+let app, auth, db, googleProvider, githubProvider, facebookProvider, twitterProvider;
 
 try {
   app = initializeApp(firebaseConfig);
   auth = getAuth(app);
   db = getFirestore(app);
-  googleProvider = new GoogleAuthProvider();
   
-  console.log("Firebase initialized successfully!");
+  // Initialize all OAuth providers
+  googleProvider = new GoogleAuthProvider();
+  googleProvider.addScope('email');
+  googleProvider.addScope('profile');
+  
+  githubProvider = new GithubAuthProvider();
+  githubProvider.addScope('user:email');
+  
+  facebookProvider = new FacebookAuthProvider();
+  facebookProvider.addScope('email');
+  facebookProvider.addScope('public_profile');
+  
+  twitterProvider = new TwitterAuthProvider();
+  
+  console.log("Firebase initialized successfully with all OAuth providers!");
 } catch (error) {
   console.error("Firebase initialization error:", error);
   // Provide mock implementations
@@ -49,7 +68,19 @@ try {
     }
   };
   db = null;
-  googleProvider = new GoogleAuthProvider(); // Still create provider
+  
+  // Mock providers
+  googleProvider = new GoogleAuthProvider();
+  githubProvider = new GithubAuthProvider();
+  facebookProvider = new FacebookAuthProvider();
+  twitterProvider = new TwitterAuthProvider();
 }
 
-export { auth, db, googleProvider };
+export { 
+  auth, 
+  db, 
+  googleProvider, 
+  githubProvider, 
+  facebookProvider, 
+  twitterProvider 
+};
