@@ -1,4 +1,4 @@
-// src/pages/SignIn.jsx - WITH PROPER SOCIAL LOGIN FUNCTIONALITY
+// src/pages/SignIn.jsx - WITH PROPER GOOGLE ACCOUNT MANAGEMENT
 import { useState, useEffect } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -35,7 +35,6 @@ export default function SignIn() {
   const [savedAccounts, setSavedAccounts] = useState([]);
   const [showGoogleAccountSelector, setShowGoogleAccountSelector] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [socialLoading, setSocialLoading] = useState("");
   const [firebaseAvailable, setFirebaseAvailable] = useState(true);
   const { login: loginToContext } = useAuth();
   const navigate = useNavigate();
@@ -84,228 +83,7 @@ export default function SignIn() {
     }
   }, []);
 
-  // Save account to localStorage
-  const saveAccount = (accountInfo) => {
-    const saved = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
-    const existingIndex = saved.findIndex(acc => 
-      acc.email === accountInfo.email && acc.provider === accountInfo.provider
-    );
-    
-    if (existingIndex >= 0) {
-      saved[existingIndex] = accountInfo;
-    } else {
-      saved.push(accountInfo);
-    }
-    
-    localStorage.setItem('savedAccounts', JSON.stringify(saved));
-    setSavedAccounts(saved);
-  };
-
-  // Remove account from saved list
-  const handleRemoveAccount = (email, provider) => {
-    const saved = savedAccounts.filter(acc => 
-      !(acc.email === email && acc.provider === provider)
-    );
-    
-    localStorage.setItem('savedAccounts', JSON.stringify(saved));
-    setSavedAccounts(saved);
-    showToast("Account removed from list", "info");
-  };
-
-  // Show toast notification
-  const showToast = (message, type = "info") => {
-    const existingToasts = document.querySelectorAll('.custom-toast');
-    existingToasts.forEach(toast => toast.remove());
-    
-    const toast = document.createElement("div");
-    toast.className = `custom-toast fixed top-4 right-4 z-50 px-6 py-3 rounded-lg shadow-lg transform transition-all duration-300 ${
-      type === "success" ? "bg-green-600" : 
-      type === "error" ? "bg-red-600" : 
-      type === "warning" ? "bg-yellow-600" : 
-      "bg-blue-600"
-    } text-white`;
-    toast.textContent = message;
-    document.body.appendChild(toast);
-    
-    setTimeout(() => {
-      toast.style.opacity = "0";
-      toast.style.transform = "translateX(100%)";
-      setTimeout(() => {
-        if (toast.parentNode) {
-          document.body.removeChild(toast);
-        }
-      }, 300);
-    }, 3000);
-  };
-
-  // Handle social login with Firebase
-  const handleSocialLogin = async (providerName) => {
-    setSocialLoading(providerName);
-    
-    try {
-      let provider;
-      let userData;
-      
-      if (!firebaseAvailable) {
-        // Mock social login for demo
-        await new Promise(resolve => setTimeout(resolve, 1500));
-        
-        userData = {
-          id: `${providerName}_${Date.now()}`,
-          email: `user@${providerName}.com`,
-          name: `${providerName.charAt(0).toUpperCase() + providerName.slice(1)} User`,
-          isGuest: false,
-          role: "user",
-          provider: providerName,
-          watchlist: [],
-          favorites: [],
-          watchHistory: [],
-          preferences: {
-            genres: [],
-            language: "en",
-            adultContent: false
-          },
-          createdAt: new Date().toISOString()
-        };
-        
-        // Save account info
-        const accountInfo = {
-          uid: userData.id,
-          email: userData.email,
-          displayName: userData.name,
-          photoURL: '',
-          provider: providerName,
-          lastLogin: new Date().toISOString()
-        };
-        
-        saveAccount(accountInfo);
-        
-        // Login to context
-        loginToContext(userData);
-        showToast(`Signed in with ${providerName}!`, "success");
-        
-        setTimeout(() => {
-          navigate("/home");
-        }, 1000);
-        
-        setSocialLoading("");
-        return;
-      }
-
-      // Real Firebase social login
-      const firebaseModule = await import("../services/firebase");
-      const { auth, githubProvider, facebookProvider, twitterProvider } = firebaseModule;
-      
-      const { signInWithPopup, signInWithRedirect, getRedirectResult } = await import("firebase/auth");
-      
-      // Select the correct provider
-      switch(providerName) {
-        case 'facebook':
-          provider = facebookProvider;
-          break;
-        case 'twitter':
-          provider = twitterProvider;
-          break;
-        case 'github':
-          provider = githubProvider;
-          break;
-        default:
-          return;
-      }
-      
-      // Check if mobile device
-      const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
-      
-      if (isMobile) {
-        // Use redirect for mobile
-        await signInWithRedirect(auth, provider);
-        
-        // Check redirect result
-        try {
-          const result = await getRedirectResult(auth);
-          if (result) {
-            const user = result.user;
-            handleSocialLoginSuccess(user, providerName);
-          }
-        } catch (redirectError) {
-          console.error('Redirect error:', redirectError);
-        }
-      } else {
-        // Use popup for desktop
-        const result = await signInWithPopup(auth, provider);
-        const user = result.user;
-        handleSocialLoginSuccess(user, providerName);
-      }
-      
-    } catch (error) {
-      console.error(`${providerName} login error:`, error);
-      
-      // Handle specific errors
-      if (error.code === 'auth/account-exists-with-different-credential') {
-        showToast('An account already exists with this email using a different sign-in method.', 'error');
-      } else if (error.code === 'auth/popup-closed-by-user') {
-        showToast('Sign-in popup was closed. Please try again.', 'info');
-      } else if (error.code === 'auth/cancelled-popup-request') {
-        // Multiple popups opened, ignore
-      } else if (error.code === 'auth/popup-blocked') {
-        showToast('Popup was blocked by your browser. Please allow popups for this site.', 'error');
-      } else if (error.code === 'auth/operation-not-allowed') {
-        showToast(`${providerName} sign-in is not enabled. Please contact the administrator.`, 'error');
-      } else {
-        showToast(`Failed to sign in with ${providerName}: ${error.message}`, 'error');
-      }
-      
-      setSocialLoading("");
-    }
-  };
-
-  // Handle successful social login
-  const handleSocialLoginSuccess = (user, providerName) => {
-    // Save account info
-    const accountInfo = {
-      uid: user.uid,
-      email: user.email,
-      displayName: user.displayName,
-      photoURL: user.photoURL,
-      provider: providerName,
-      lastLogin: new Date().toISOString()
-    };
-    
-    saveAccount(accountInfo);
-    
-    // Create user data for context
-    const userData = {
-      id: user.uid,
-      email: user.email,
-      name: user.displayName || user.email.split('@')[0],
-      picture: user.photoURL,
-      isGuest: false,
-      role: "user",
-      provider: providerName,
-      watchlist: [],
-      favorites: [],
-      watchHistory: [],
-      preferences: {
-        genres: [],
-        language: "en",
-        adultContent: false
-      },
-      createdAt: user.metadata.creationTime || new Date().toISOString()
-    };
-    
-    // Login to context
-    loginToContext(userData);
-    showToast(`Welcome! Signed in with ${providerName}`, "success");
-    
-    // Redirect to home
-    setTimeout(() => {
-      navigate("/home");
-    }, 1000);
-    
-    setSocialLoading("");
-  };
-
-  // Handle Google account login (existing code)
+  // Handle adding Google account (without automatic sign-in)
   const handleAddGoogleAccount = async (shouldSignIn = false, specificEmail = null) => {
     try {
       setIsLoading(true);
@@ -507,6 +285,34 @@ export default function SignIn() {
       showToast("Failed to sign in with Google", "error");
       setIsLoading(false);
     }
+  };
+
+  // Save account to localStorage
+  const saveAccount = (accountInfo) => {
+    const saved = JSON.parse(localStorage.getItem('savedAccounts') || '[]');
+    const existingIndex = saved.findIndex(acc => 
+      acc.email === accountInfo.email && acc.provider === accountInfo.provider
+    );
+    
+    if (existingIndex >= 0) {
+      saved[existingIndex] = accountInfo;
+    } else {
+      saved.push(accountInfo);
+    }
+    
+    localStorage.setItem('savedAccounts', JSON.stringify(saved));
+    setSavedAccounts(saved);
+  };
+
+  // Remove account from saved list
+  const handleRemoveAccount = (email, provider) => {
+    const saved = savedAccounts.filter(acc => 
+      !(acc.email === email && acc.provider === provider)
+    );
+    
+    localStorage.setItem('savedAccounts', JSON.stringify(saved));
+    setSavedAccounts(saved);
+    showToast("Account removed from list", "info");
   };
 
   // Handle email/password sign in
@@ -734,6 +540,61 @@ export default function SignIn() {
     }
   };
 
+  // Simulated social login (for demo)
+  const handleSocialLogin = (provider) => {
+    showToast(`Signing in with ${provider}...`, "info");
+    
+    setTimeout(() => {
+      const socialUser = {
+        id: `user_${Date.now()}`,
+        email: `user@${provider}.com`,
+        name: `${provider.charAt(0).toUpperCase() + provider.slice(1)} User`,
+        isGuest: false,
+        role: "user",
+        watchlist: [],
+        favorites: [],
+        watchHistory: [],
+        preferences: {
+          genres: [],
+          language: "en",
+          adultContent: false
+        },
+        createdAt: new Date().toISOString()
+      };
+      
+      loginToContext(socialUser);
+      
+      setTimeout(() => {
+        navigate("/home");
+      }, 1000);
+    }, 1500);
+  };
+
+  const showToast = (message, type = "info") => {
+    const existingToasts = document.querySelectorAll('.custom-toast');
+    existingToasts.forEach(toast => toast.remove());
+    
+    const toast = document.createElement("div");
+    toast.className = `custom-toast fixed top-4 right-4 z-50 px-6 py-3 rounded-lg shadow-lg transform transition-all duration-300 ${
+      type === "success" ? "bg-green-600" : 
+      type === "error" ? "bg-red-600" : 
+      type === "warning" ? "bg-yellow-600" : 
+      "bg-blue-600"
+    } text-white`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+      toast.style.opacity = "0";
+      toast.style.transform = "translateX(100%)";
+      setTimeout(() => {
+        if (toast.parentNode) {
+          document.body.removeChild(toast);
+        }
+      }, 300);
+    }, 3000);
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-black to-gray-900 flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-md mx-auto">
@@ -874,7 +735,7 @@ export default function SignIn() {
             {/* Google Sign-In Button */}
             <button
               onClick={() => setShowGoogleAccountSelector(true)}
-              disabled={isLoading || socialLoading}
+              disabled={isLoading}
               className="w-full flex items-center justify-center gap-3 bg-white hover:bg-gray-100 text-gray-800 py-4 px-4 rounded-xl font-medium transition-all shadow-lg hover:shadow-xl disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {isLoading ? (
@@ -1094,7 +955,7 @@ export default function SignIn() {
 
             <button
               type="submit"
-              disabled={isLoading || socialLoading}
+              disabled={isLoading}
               className="w-full bg-gradient-to-r from-red-600 to-purple-700 text-white py-3 sm:py-4 rounded-xl font-semibold text-base sm:text-lg transition-all shadow-lg hover:shadow-xl transform hover:-translate-y-0.5 disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {isLoading ? (
@@ -1108,58 +969,32 @@ export default function SignIn() {
             </button>
           </form>
 
-          {/* Other Social Login Options - NOW WORKING PROPERLY */}
+          {/* Other Social Login Options */}
           <div className="mt-6 pt-6 border-t border-gray-700">
             <p className="text-center text-gray-400 mb-3 sm:mb-4">Other sign-in options</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button
                 onClick={() => handleSocialLogin('facebook')}
-                disabled={!!socialLoading || isLoading}
-                className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2 sm:py-3 rounded-xl font-medium transition-all text-sm sm:text-base disabled:opacity-70 disabled:cursor-not-allowed"
+                className="flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2 sm:py-3 rounded-xl font-medium transition-all text-sm sm:text-base"
               >
-                {socialLoading === 'facebook' ? (
-                  <FaSpinner className="animate-spin" />
-                ) : (
-                  <>
-                    <FaFacebook />
-                    <span className="hidden sm:inline">Facebook</span>
-                  </>
-                )}
+                <FaFacebook />
+                <span className="hidden sm:inline">Facebook</span>
               </button>
               <button
                 onClick={() => handleSocialLogin('twitter')}
-                disabled={!!socialLoading || isLoading}
-                className="flex items-center justify-center gap-2 bg-sky-500 hover:bg-sky-600 text-white py-2 sm:py-3 rounded-xl font-medium transition-all text-sm sm:text-base disabled:opacity-70 disabled:cursor-not-allowed"
+                className="flex items-center justify-center gap-2 bg-sky-500 hover:bg-sky-600 text-white py-2 sm:py-3 rounded-xl font-medium transition-all text-sm sm:text-base"
               >
-                {socialLoading === 'twitter' ? (
-                  <FaSpinner className="animate-spin" />
-                ) : (
-                  <>
-                    <FaTwitter />
-                    <span className="hidden sm:inline">Twitter</span>
-                  </>
-                )}
+                <FaTwitter />
+                <span className="hidden sm:inline">Twitter</span>
               </button>
               <button
                 onClick={() => handleSocialLogin('github')}
-                disabled={!!socialLoading || isLoading}
-                className="flex items-center justify-center gap-2 bg-gray-900 hover:bg-gray-800 text-white py-2 sm:py-3 rounded-xl font-medium transition-all text-sm sm:text-base disabled:opacity-70 disabled:cursor-not-allowed"
+                className="flex items-center justify-center gap-2 bg-gray-900 hover:bg-gray-800 text-white py-2 sm:py-3 rounded-xl font-medium transition-all text-sm sm:text-base"
               >
-                {socialLoading === 'github' ? (
-                  <FaSpinner className="animate-spin" />
-                ) : (
-                  <>
-                    <FaGithub />
-                    <span className="hidden sm:inline">GitHub</span>
-                  </>
-                )}
+                <FaGithub />
+                <span className="hidden sm:inline">GitHub</span>
               </button>
             </div>
-            {socialLoading && (
-              <p className="text-center text-sm text-gray-400 mt-3">
-                Signing in with {socialLoading}...
-              </p>
-            )}
           </div>
 
           {/* Guest Access */}
@@ -1169,8 +1004,7 @@ export default function SignIn() {
             </p>
             <button
               onClick={() => navigate("/home")}
-              disabled={isLoading || socialLoading}
-              className="w-full bg-gray-900 hover:bg-gray-800 text-gray-300 py-3 rounded-xl font-semibold transition-all text-sm sm:text-base disabled:opacity-70 disabled:cursor-not-allowed"
+              className="w-full bg-gray-900 hover:bg-gray-800 text-gray-300 py-3 rounded-xl font-semibold transition-all text-sm sm:text-base"
             >
               Browse as Guest
             </button>
